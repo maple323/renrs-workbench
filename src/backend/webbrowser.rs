@@ -6,22 +6,15 @@ use axum::{
         Html, IntoResponse, Response, Sse,
         sse::{Event, KeepAlive},
     },
-    routing::{get, post},
+    routing::{get, post, put},
 };
 use futures_util::{Stream, StreamExt, stream};
-use std::{
-    convert::Infallible,
-    sync::{Arc, mpsc},
-};
-use tower_http::cors::{Any, CorsLayer};
-#[derive(PartialEq, Eq)]
-enum UserEvent {
-    Exit,
-}
-type EventCallback = Arc<dyn Fn(UserEvent) + Send + Sync + 'static>;
-async fn exit(Extension(callback): Extension<EventCallback>) -> StatusCode {
-    callback(UserEvent::Exit);
-    return StatusCode::OK;
+use std::{convert::Infallible, sync::Arc};
+use tokio::sync::Notify;
+
+async fn exit(Extension(shutdown): Extension<Arc<Notify>>) -> StatusCode {
+    shutdown.notify_one();
+    StatusCode::OK
 }
 async fn unlock_achievement() -> StatusCode {
     return StatusCode::OK;
@@ -67,7 +60,8 @@ async fn init_backend(name: String) -> Response {
         Ok(d) => d,
         Err(e) => return init_error_response(e),
     };
-    ENC_RRS_HASHMAP.set(dec).unwrap();
+    // A second concurrent initialization may have completed while this one was reading.
+    let _ = ENC_RRS_HASHMAP.set(dec);
     (
         StatusCode::OK,
         [(header::CONTENT_TYPE, "application/json")],
@@ -88,13 +82,10 @@ async fn test_receive_stream(body: String) -> Sse<impl Stream<Item = Result<Even
     });
     Sse::new(stream).keep_alive(KeepAlive::default())
 }
-fn run_backend_server(tx: mpsc::Sender<UserEvent>, callback: EventCallback) {
+pub fn run() {
     let rt = tokio::runtime::Runtime::new().unwrap();
     rt.block_on(async {
-        let cors = CorsLayer::new()
-            .allow_origin(Any)
-            .allow_methods(Any)
-            .allow_headers(Any);
+        let shutdown = Arc::new(Notify::new());
         let app = Router::new()
             .route(
                 "/",
@@ -150,7 +141,7 @@ fn run_backend_server(tx: mpsc::Sender<UserEvent>, callback: EventCallback) {
                     )
                 }),
             )
-            .route("/api/exit", get(exit))
+            .route("/api/exit", put(exit))
             .route("/api/unlock_achievement", get(unlock_achievement))
             .route("/api/init_backend", post(init_backend))
             .route("/api/test_receive_stream", post(test_receive_stream))
@@ -161,42 +152,25 @@ fn run_backend_server(tx: mpsc::Sender<UserEvent>, callback: EventCallback) {
                     HTML_404,
                 )
             }))
-            .layer(cors)
-            .layer(Extension(callback));
+            .layer(Extension(shutdown.clone()));
         let addr = "127.0.0.1:8899";
         let listener = tokio::net::TcpListener::bind(addr)
             .await
             .expect("Failed to bind port 8899");
-        log::info!("backend launch success, port: 8899");
-        if let Err(e) = axum::serve(listener, app).await {
+        let url = "http://127.0.0.1:8899";
+        log::info!("Browser backend listening at {}", url);
+        if std::env::var_os("RENRS_NO_OPEN").is_none() {
+            std::thread::spawn(move || {
+                if let Err(e) = webbrowser::open(url) {
+                    log::warn!("Could not open a browser ({e}); open {url} manually");
+                }
+            });
+        }
+        if let Err(e) = axum::serve(listener, app)
+            .with_graceful_shutdown(async move { shutdown.notified().await })
+            .await
+        {
             log::error!("Server error: {}", e);
         }
-        let url = "http://localhost:8899";
-        if let Err(e) = webbrowser::open(url) {
-            log::error!(
-                "Cannot open default browser: {:?}, please open it manually: {}",
-                e,
-                url
-            );
-        } else {
-            log::info!("Open browser success! service launch in {}", url)
-        }
     });
-}
-pub fn run() {
-    let (tx, rx) = mpsc::channel();
-    let event_callback = Arc::new(move |event| match event {
-        UserEvent::Exit => {
-            let _ = tx.send(UserEvent::Exit);
-        }
-        _ => (),
-    });
-    std::thread::spawn(move || {
-        run_backend_server(tx1, event_callback);
-    });
-    while (true) {
-        if rx.recv().unwrap() == UserEvent::Exit {
-            return;
-        }
-    }
 }

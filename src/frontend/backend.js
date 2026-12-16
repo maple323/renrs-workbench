@@ -55,14 +55,6 @@ async function exitWindow() {
 		return false;
 	}
 }
-async function getCopywritingBinary() {
-	const res = await fetch(`/api/get_copywriting_binary`);
-	if (res.status === 200) {
-		return await res.json();
-	} else {
-		return null;
-	}
-}
 // 前端解析 SSE 事件，需要先 fetch 一遍，并传入 await fetch。
 // 随后可以使用 for await 语法糖遍历当前 SSE 事件。
 

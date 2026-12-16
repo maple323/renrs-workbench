@@ -8,7 +8,6 @@ rustflags = [
 ]
 
 [target.x86_64-linux-android]
-linker = 'D:\Compiles\vs\A-SDK\ndk\28.2.13676358\toolchains/llvm/prebuilt/windows-x86_64\bin\x86_64-linux-android28-clang.cmd'
 rustflags = [
     "-Clink-arg=-landroid",
     "-Clink-arg=-llog",

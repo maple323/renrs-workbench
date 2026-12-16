@@ -10,7 +10,6 @@ target/
 
 # self add
 .idea
-Cargo.lock
 
 # other add
 icon.ico

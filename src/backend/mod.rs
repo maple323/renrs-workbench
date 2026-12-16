@@ -1,7 +1,7 @@
 #[allow(unused_imports)]
 use crate::utils::constant::*;
 
-const WINDOW_ICON: &[u8] = include_bytes!("../../icon.png");
+const WINDOW_ICON: &[u8] = include_bytes!("../../app-icon.png");
 const INDEX_HTML: &str = include_str!("../frontend/index.html");
 const INDEX_CSS: &str = include_str!("../frontend/index.css");
 const INDEX_JS: &str = include_str!("../frontend/index.js");

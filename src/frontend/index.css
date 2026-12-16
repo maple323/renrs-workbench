@@ -1,30 +1,30 @@
-* {
-    font-size: 1.5cqi;
-    user-select: none;
+:root {
+  color-scheme: dark;
+  font: 16px/1.6 system-ui, sans-serif;
+  color: #f5ead9;
+  background: #111e28;
 }
+* { box-sizing: border-box; }
 body {
-    margin: 0;
-    padding: 0;
-    background-color: black;
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(ellipse at 90% 2%, #365a63, transparent 44%), #111e28;
 }
-#main {
-    width: 100vw;
-    height: 100vh;
-    position: fixed;
-    top: 0;
-    left: 0;
-}
-#main_box {
-    max-width: 100%;
-    max-height: 100%;
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    margin: auto;
-    container-type: size;
-    overflow: hidden;
-    aspect-ratio: 16 / 9;
-    background-color: red;
-}
+.stage { width: min(100% - 2rem, 50rem); margin: auto; padding: clamp(2rem, 7vw, 5rem) 0; }
+h1, h2, p { margin: 0; }
+h1 { font-size: clamp(2rem, 8vw, 4.25rem); line-height: 1.1; letter-spacing: -.035em; }
+h2 { font-size: 1.5rem; line-height: 1.2; }
+.eyebrow { color: #f7c276; font-size: .75rem; letter-spacing: .12em; font-weight: 700; margin-bottom: .65rem; }
+.intro { color: #c7d3d9; margin-top: .7rem; }
+.card { margin-top: 1.3rem; background: #182a36; border: 1px solid #44616d; border-radius: 1.1rem; padding: clamp(1rem, 4vw, 1.8rem); }
+.card > p:not(.eyebrow) { margin-top: .65rem; }
+.story { background: linear-gradient(135deg, #253b48, #182a36 65%); }
+.actions { display: flex; flex-wrap: wrap; gap: .65rem; margin-top: 1rem; }
+label { display: block; margin-top: .85rem; }
+label + .actions { margin-top: .35rem; }
+input, button { min-height: 44px; font: inherit; padding: .45rem .8rem; border-radius: .55rem; }
+input { flex: 1 1 13rem; min-width: 0; background: #10202a; color: #fff4e5; border: 1px solid #76949d; }
+button { color: #182a36; background: #f7c276; border: 1px solid #f7c276; font-weight: 700; cursor: pointer; }
+button:disabled { cursor: wait; opacity: .65; }
+:focus-visible { outline: 3px solid #a0edee; outline-offset: 3px; }
+#package-status { min-height: 1.6em; color: #d3e4eb; overflow-wrap: anywhere; }

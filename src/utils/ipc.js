@@ -121,7 +121,7 @@
 		let headers = normalizeHeaders(init && init.headers);
 		let id = ++seq;
 
-		let kind = init[DESKTOP_BACKEND_MARK].kind;
+		let kind = init?.[DESKTOP_BACKEND_MARK]?.kind ?? "fetch-all";
 		if (kind === "fetch-all") {
 			return new Promise(function (resolve, reject) {
 				pending.set(id, { resolve: resolve });

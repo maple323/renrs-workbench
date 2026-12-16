@@ -56,13 +56,25 @@ pub fn decrypt_to_memory(
     let iv1 = data[0..16].try_into()?;
     let cipher_len1 = u32::from_le_bytes(data[16..20].try_into()?) as usize;
     pos = 20;
+    let Some(block1_end) = pos.checked_add(cipher_len1) else {
+        return Err(format!("Block 1 cipher len {} overflow at offset {}.", cipher_len1, pos).into());
+    };
+    if block1_end > file_total {
+        return Err(format!(
+            "Block 1 cipher len {} > remaining {} bytes at offset {}.",
+            cipher_len1,
+            file_total - pos,
+            pos
+        )
+        .into());
+    }
     // Block 1：(name_len(1)+data_len(4)) × N ++ IV2(16) ++ PKCS7
     let cipher = Aes256::new(key.into());
-    let block1_plain = decrypt_in_place(&mut data[pos..pos + cipher_len1], &cipher, &iv1)?;
+    let block1_plain = decrypt_in_place(&mut data[pos..block1_end], &cipher, &iv1)?;
 
     let mut b1_pos = 0;
     let mut headers: Vec<(u8, u32)> = Vec::new();
-    while b1_pos + 16 < block1_plain.len() {
+    while b1_pos + 21 <= block1_plain.len() {
         let name_len = block1_plain[b1_pos];
         b1_pos += 1;
         let data_len = u32::from_le_bytes(block1_plain[b1_pos..b1_pos + 4].try_into()?);
@@ -163,4 +175,54 @@ pub fn decrypt_aes_key(base64_key: &str) -> Result<[u8; 32], Box<dyn std::error:
         .map_err(|v: Vec<u8>| {
             format!("AES key length is not 32 bytes，actually: {}", v.len()).into()
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use aes::cipher::BlockCipherEncrypt;
+
+    fn encrypt_cbc_pkcs7(plain: &[u8], key: &[u8; 32], iv: &[u8; 16]) -> Vec<u8> {
+        let cipher = Aes256::new(key.into());
+        let pad_len = 16 - (plain.len() % 16);
+        let mut buf = plain.to_vec();
+        buf.resize(plain.len() + pad_len, pad_len as u8);
+
+        let mut prev = *iv;
+        for chunk in buf.chunks_exact_mut(16) {
+            for i in 0..16 {
+                chunk[i] ^= prev[i];
+            }
+            cipher.encrypt_block(chunk.try_into().unwrap());
+            prev.copy_from_slice(chunk);
+        }
+        buf
+    }
+
+    #[test]
+    fn block1_cipher_len_out_of_bounds_returns_err() {
+        let key = [0x11u8; 32];
+        let mut enc = vec![0u8; 20];
+        // cipher_len1 = 64, but remaining bytes = 0
+        enc[16..20].copy_from_slice(&64u32.to_le_bytes());
+
+        let err = decrypt_to_memory(&key, enc).unwrap_err();
+        assert!(err.to_string().contains("Block 1 cipher len"));
+    }
+
+    #[test]
+    fn block1_misaligned_header_returns_err_instead_of_panic() {
+        let key = [0x22u8; 32];
+        let iv1 = [0x33u8; 16];
+        // 18 bytes plain: 16 (IV2) + 2 leftover bytes (< 5-byte header entry)
+        let block1_cipher = encrypt_cbc_pkcs7(&[0u8; 18], &key, &iv1);
+
+        let mut enc = Vec::with_capacity(20 + block1_cipher.len());
+        enc.extend_from_slice(&iv1);
+        enc.extend_from_slice(&(block1_cipher.len() as u32).to_le_bytes());
+        enc.extend_from_slice(&block1_cipher);
+
+        let err = decrypt_to_memory(&key, enc).unwrap_err();
+        assert!(err.to_string().contains("Block 1 format mismatch"));
+    }
 }

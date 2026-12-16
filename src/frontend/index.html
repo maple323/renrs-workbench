@@ -1,18 +1,43 @@
-<!DOCTYPE html>
-<html>
+<!doctype html>
+<html lang="zh-CN">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no">
-    <link rel="icon" href="/icon.png">
-    <title>Ren Rs</title>
-    <link rel="stylesheet" href="./index.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="./icon.png">
+  <title>Ren’Rs · 视觉小说工作台</title>
+  <link rel="stylesheet" href="./index.css">
+  <script defer src="./backend.js"></script>
+  <script defer src="./index.js"></script>
 </head>
 <body>
-    <script src="./util.js"></script>
-    <script src="./backend.js"></script>
-    <main id="main">
-        <div id="main_box"></div>
-    </main>
-    <script defer src="./index.js"></script>
+  <main class="stage">
+    <header>
+      <p class="eyebrow">REN’RS VISUAL NOVEL ENGINE</p>
+      <h1>一本书，两条路。</h1>
+      <p class="intro">先试一段内置短篇，或者加载你自己的 Ren’Rs 游戏包。</p>
+    </header>
+    <section class="card story" aria-labelledby="story-title">
+      <p class="eyebrow">内置交互示例</p>
+      <h2 id="story-title" tabindex="-1">灯塔来信</h2>
+      <p id="story-text">舞台：凌晨将至的海边。</p>
+      <div id="story-actions" class="actions">
+        <button type="button" id="start-story">开始短篇</button>
+      </div>
+    </section>
+    <section class="card" aria-labelledby="package-title">
+      <p class="eyebrow">已编译的作品</p>
+      <h2 id="package-title">加载游戏包</h2>
+      <p id="package-help">先把编译好的 .rrs 文件放到当前平台的游戏包目录，再输入文件名。</p>
+      <form id="package-form">
+        <label for="package-name">文件名</label>
+        <div class="actions">
+          <input id="package-name" name="filename" placeholder="main.rrs" aria-describedby="package-help" maxlength="200" required>
+          <button id="load-package" type="submit">加载</button>
+        </div>
+      </form>
+      <p id="package-status" role="status" aria-live="polite"></p>
+    </section>
+  </main>
 </body>
 </html>

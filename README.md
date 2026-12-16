@@ -21,12 +21,26 @@ Lua 教程可以参考[官方教程 gitbook](https://candysharkstudio.gitbook.io
 
 ### 如何进行 PC 开发？
 
-1. 安装 Rust（无需 Node）
-2. 直接在项目根目录运行 `cargo run` 即可！Cargo 会自动帮你拉取所有依赖！
-3. 默认未使用 enable-desktop，默认未启用 enable-frontend，请各位按需启用。
+默认启用桌面 WebView：在 Windows、macOS 或装有 GTK / WebKitGTK 4.1 开发库的 Linux 上运行 `cargo run --locked`。直接使用仓库内的 `app-icon.png`；Windows 打包时可额外生成 `icon.ico`，普通开发运行不要求它。
 
-- **本地开发请提前下载 Python 并使用 change_by_json.py 去替换各位的项目基本信息！请修改 ren-rs.config.json 里面的内容！其余文件请酌情修改。。**
-- 在你不确定是否要提交 pr 时，请尽量不要随意修改源代码里面的内容！除了你要为那 1% 的内容进行开发除外。。但也尽量只动 `src/frontend` 文件夹里的内容即可，别的地方暂时就不要动啦~
+只运行浏览器后端时，不需要桌面 WebView 构建库：
+
+```bash
+cargo run --locked --no-default-features --features enable-webbrowser
+```
+
+后端仅监听本机的 `http://127.0.0.1:8899`，启动时默认打开浏览器。设置环境变量 `RENRS_NO_OPEN=1` 则只启动服务。首页内置的两段分支短篇可直接试玩，不依赖外部游戏包。
+
+外部游戏包仍由 Ren’Rs 编译器生成。输入单个 `.rrs` 文件名即可加载到引擎；工作台不会把它当成内置短篇播放。引擎优先读取应用的数据目录（包标识下的 `files`）；没找到时，会按平台读取 Android 打包资源、Apple 应用包资源或启动目录。
+
+本地验证：
+
+```bash
+node --test tests/ipc-fetch.test.cjs
+cargo test --locked --no-default-features --features enable-webbrowser
+cargo build --locked --no-default-features --features enable-webbrowser
+python3 tests/browser-smoke.py
+```
 
 ### 如何进行 Android 开发？
 
