@@ -1,30 +1,169 @@
 :root {
   color-scheme: dark;
-  font: 16px/1.6 system-ui, sans-serif;
-  color: #f5ead9;
-  background: #111e28;
+  --ground: #0d1d27;
+  --ink: #faf2df;
+  --muted: #b2c7cb;
+  --cover: #143142;
+  --gold: #ffd08a;
+  --focus: #91e6ed;
+  --serif: Georgia, "Songti SC", "Noto Serif CJK SC", SimSun, serif;
+  font: 100%/1.65 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: var(--ground);
+  color: var(--ink);
 }
+
 * { box-sizing: border-box; }
-body {
-  margin: 0;
-  min-height: 100vh;
-  background: radial-gradient(ellipse at 90% 2%, #365a63, transparent 44%), #111e28;
+body, h1, h2, p { margin: 0; }
+.stage {
+  width: min(100% - 2rem, 67.5rem);
+  margin: auto;
+  padding: clamp(1.25rem, 5vw, 3.5rem) 0 2rem;
 }
-.stage { width: min(100% - 2rem, 50rem); margin: auto; padding: clamp(2rem, 7vw, 5rem) 0; }
-h1, h2, p { margin: 0; }
-h1 { font-size: clamp(2rem, 8vw, 4.25rem); line-height: 1.1; letter-spacing: -.035em; }
-h2 { font-size: 1.5rem; line-height: 1.2; }
-.eyebrow { color: #f7c276; font-size: .75rem; letter-spacing: .12em; font-weight: 700; margin-bottom: .65rem; }
-.intro { color: #c7d3d9; margin-top: .7rem; }
-.card { margin-top: 1.3rem; background: #182a36; border: 1px solid #44616d; border-radius: 1.1rem; padding: clamp(1rem, 4vw, 1.8rem); }
-.card > p:not(.eyebrow) { margin-top: .65rem; }
-.story { background: linear-gradient(135deg, #253b48, #182a36 65%); }
-.actions { display: flex; flex-wrap: wrap; gap: .65rem; margin-top: 1rem; }
-label { display: block; margin-top: .85rem; }
-label + .actions { margin-top: .35rem; }
-input, button { min-height: 44px; font: inherit; padding: .45rem .8rem; border-radius: .55rem; }
-input { flex: 1 1 13rem; min-width: 0; background: #10202a; color: #fff4e5; border: 1px solid #76949d; }
-button { color: #182a36; background: #f7c276; border: 1px solid #f7c276; font-weight: 700; cursor: pointer; }
-button:disabled { cursor: wait; opacity: .65; }
-:focus-visible { outline: 3px solid #a0edee; outline-offset: 3px; }
-#package-status { min-height: 1.6em; color: #d3e4eb; overflow-wrap: anywhere; }
+h1 {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  font: bold 1.75rem/1.25 Georgia, "Times New Roman", "Liberation Serif", serif;
+  margin-bottom: clamp(1.25rem, 3.4vw, 2.5rem);
+}
+h1 svg { color: var(--gold); width: 1.18em; }
+h1 span {
+  border-left: 1px solid #496471;
+  margin-left: .25rem;
+  padding-left: .9rem;
+  font: 500 .875rem/1.4 system-ui, sans-serif;
+  color: var(--muted);
+  letter-spacing: .065em;
+}
+
+/* The cover stacks above the story on narrow screens, never behind its text. */
+.story {
+  position: relative;
+  overflow: hidden;
+  background: var(--cover);
+  border-radius: .875rem;
+}
+.coast {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.88;
+}
+.pages { padding: 1.5rem clamp(1.15rem, 6vw, 2rem) 1.75rem; }
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  font-size: .875rem;
+  font-weight: 600;
+  color: var(--gold);
+  letter-spacing: .12em;
+}
+.eyebrow::before { content: ""; width: 1.7rem; height: 2px; background: currentColor; }
+#story-title {
+  margin: .55rem 0 .85rem;
+  font: bold clamp(2rem, 9.6vw, 3.25rem)/1.28 var(--serif);
+  letter-spacing: .04em;
+  width: fit-content;
+}
+#story-text {
+  line-height: 1.85;
+  color: #e2eaeb;
+  text-wrap: balance;
+}
+.actions { display: flex; gap: .75rem; }
+#story-actions { flex-wrap: wrap; margin-top: 1.5rem; }
+input, button {
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  min-height: 3rem;
+  padding: .55rem 1rem;
+  border: 1px solid #90abb4;
+  border-radius: .45rem;
+}
+button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  min-width: 5rem;
+}
+#story-actions button { flex: 1 1 auto; }
+#story-actions button:only-child {
+  color: #142937;
+  background: var(--gold);
+  border-color: transparent;
+  padding-inline: 1.5rem;
+}
+button:disabled { cursor: wait; color: var(--muted); border-color: #627983; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+@media (hover: hover) {
+  button:enabled:hover { background: #304f5d; border-color: var(--ink); }
+  #story-actions button:only-child:hover { background: #ffe1ae; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  button { transition: background-color 150ms, border-color 150ms; }
+}
+
+.package {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 2rem;
+}
+#package-title { font-size: 1.375rem; line-height: 1.4; }
+#package-help, #package-status {
+  margin-top: .6rem;
+  font-size: .9375rem;
+  line-height: 1.8;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+#package-status { color: var(--gold); overflow-wrap: anywhere; }
+#package-status:empty { margin: 0; }
+#package-form { min-width: 0; }
+label { display: block; margin-bottom: .5rem; font-weight: 500; }
+code, input { font-family: "SFMono-Regular", Consolas, monospace; }
+input { flex: 1; min-width: 0; background: #132b38; }
+input::placeholder { color: #abc0c7; opacity: 1; }
+input:focus { border-color: var(--focus); }
+
+@media (min-width: 42rem) {
+  .stage { width: min(100% - 8vw, 67.5rem); }
+  h1 { font-size: 2rem; }
+  h1 span { font-size: 1rem; margin-left: .6rem; padding-left: 1.25rem; }
+  .story { display: flex; align-items: center; min-height: clamp(22rem, 40vw, 29rem); }
+  .coast { position: absolute; height: 100%; width: 70%; right: 0; aspect-ratio: auto; }
+  .story::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, var(--cover) 30%, rgb(20 49 66 / .82) 48%, transparent 62%);
+    pointer-events: none;
+  }
+  .pages {
+    position: relative;
+    z-index: 1;
+    width: 48%;
+    padding: clamp(2rem, 5vw, 3.5rem) 0 clamp(2rem, 5vw, 3.5rem) 5%;
+  }
+  #story-title { font-size: clamp(2.1rem, 5.45vw, 4rem); }
+  #story-actions button { flex: 0 1 auto; }
+  .package {
+    margin-top: clamp(2rem, 4vw, 3.5rem);
+    grid-template-columns: 1fr 1fr;
+    gap: 6%;
+    align-items: start;
+  }
+}
+@media (min-width: 42rem) and (max-width: 49rem) {
+  #story-actions button:not(:only-child) { flex-basis: 100%; }
+}
+@media (min-width: 58rem) {
+  #story-title { margin: .85rem 0 1.15rem; }
+  #story-text { font-size: 1.125rem; }
+  #story-actions { margin-top: 2.25rem; }
+  #story-actions button { min-height: 3.25rem; }
+  #load-package { min-width: 6.5rem; }
+}
