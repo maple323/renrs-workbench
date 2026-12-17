@@ -9,8 +9,7 @@ const UTIL_JS: &str = include_str!("../frontend/util.js");
 const BACKEND_JS: &str = include_str!("../frontend/backend.js");
 const HTML_404: &str = include_str!("../frontend/404.html");
 
-static ENC_RRS_HASHMAP: std::sync::OnceLock<std::collections::HashMap<String, Vec<u8>>> =
-    std::sync::OnceLock::new();
+mod package;
 
 #[cfg(all(feature = "enable-desktop", feature = "enable-webbrowser"))]
 compile_error!(

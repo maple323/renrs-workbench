@@ -142,40 +142,36 @@ fn handle_ipc(
                     )
                 }
                 "/api/init_backend" => {
-                    fn init_error_response(err: impl std::fmt::Debug) -> (u16, Value, String) {
-                        (
-                            400,
-                            serde_json::json!({"Content-Type": "text/plain"}),
-                            format!(
-                                "Lifecycle run failed in init backend! the error is: {:?}",
-                                err
-                            )
-                            .to_string(),
-                        )
-                    }
-                    let run_init = || -> Result<(), Box<dyn std::error::Error>> {
-                        let file = crate::utils::path::get_enc_rrs_file(body.as_str())?;
-                        let key = crate::crypt::decrypt_aes_key(crate::utils::constant::AES_KEY)?;
-                        let dec = crate::crypt::decrypt_to_memory(&key, file)?;
-                        ENC_RRS_HASHMAP.set(dec).unwrap();
-                        Ok(())
-                    };
-                    if ENC_RRS_HASHMAP.get().is_some() {
-                        (
-                            200,
-                            serde_json::json!({"Content-Type": "text/plain"}),
-                            "200".into(),
-                        )
+                    let headers = serde_json::json!({"Content-Type": "application/json"});
+                    let (status, result) = if method != "POST" {
+                        (405, serde_json::json!({"error": "请使用 POST 检查游戏包。"}))
                     } else {
-                        match run_init() {
-                            Ok(()) => (
-                                200,
-                                serde_json::json!({"Content-Type": "text/plain"}),
-                                "200".into(),
-                            ),
-                            Err(e) => init_error_response(e),
+                        match package::Inspection::begin(body) {
+                            Err(reply) => reply,
+                            Ok(job) => {
+                                // Do not block the WebView event loop on disk I/O or decryption.
+                                let proxy = event_proxy.clone();
+                                let reply_headers = headers.clone();
+                                let worker = std::thread::Builder::new()
+                                    .name("rrs-inspection".into())
+                                    .spawn(move || {
+                                        let (status, result) = job.run();
+                                        let payload = serde_json::json!({
+                                            "id": id, "kind": "fetch-all", "status": status,
+                                            "headers": reply_headers, "body": result.to_string(),
+                                        });
+                                        let _ = proxy.send_event(UserEvent::IpcResponse {
+                                            payload: payload.to_string(),
+                                        });
+                                    });
+                                if worker.is_ok() {
+                                    return;
+                                }
+                                package::unavailable()
+                            }
                         }
-                    }
+                    };
+                    (status, headers, result.to_string())
                 }
                 _ => (
                     404,

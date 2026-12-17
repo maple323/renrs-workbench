@@ -19,59 +19,19 @@ async fn exit(Extension(shutdown): Extension<Arc<Notify>>) -> StatusCode {
 async fn unlock_achievement() -> StatusCode {
     return StatusCode::OK;
 }
-async fn init_backend(name: String) -> Response {
-    fn init_error_response(err: impl std::fmt::Debug) -> Response {
-        (
-            StatusCode::BAD_REQUEST,
-            [(header::CONTENT_TYPE, "application/json")],
-            serde_json::json!({
-                "id": 1000,
-                "status": 400,
-                "headers": "text/plain",
-                "body": format!("Lifecycle run failed in init backend! the error is: {:?}", err),
-            })
-            .to_string(),
-        )
-            .into_response()
-    }
-    if ENC_RRS_HASHMAP.get().is_some() {
-        return (
-            StatusCode::OK,
-            [(header::CONTENT_TYPE, "application/json")],
-            serde_json::json!({
-                "id": 1010,
-                "status": 200,
-                "headers": "text/plain",
-                "body": "Lifecycle run success to init backend",
-            })
-            .to_string(),
-        )
-            .into_response();
-    }
-    let file = match crate::utils::path::get_enc_rrs_file(&name) {
-        Ok(f) => f,
-        Err(e) => return init_error_response(e),
+async fn init_backend(name: Result<String, axum::extract::rejection::StringRejection>) -> Response {
+    let (status, result) = match name
+        .map_err(|_| package::invalid_name())
+        .and_then(package::Inspection::begin)
+    {
+        Ok(job) => tokio::task::spawn_blocking(move || job.run())
+            .await
+            .unwrap_or_else(|_| package::unavailable()),
+        Err(reply) => reply,
     };
-    let key = match crate::crypt::decrypt_aes_key(crate::utils::constant::AES_KEY) {
-        Ok(k) => k,
-        Err(e) => return init_error_response(e),
-    };
-    let dec = match crate::crypt::decrypt_to_memory(&key, file) {
-        Ok(d) => d,
-        Err(e) => return init_error_response(e),
-    };
-    // A second concurrent initialization may have completed while this one was reading.
-    let _ = ENC_RRS_HASHMAP.set(dec);
     (
-        StatusCode::OK,
-        [(header::CONTENT_TYPE, "application/json")],
-        serde_json::json!({
-            "id": 1010,
-            "status": 200,
-            "headers": "text/plain",
-            "body": "Lifecycle run success to init backend",
-        })
-        .to_string(),
+        StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+        axum::Json(result),
     )
         .into_response()
 }
@@ -143,7 +103,12 @@ pub fn run() {
             )
             .route("/api/exit", put(exit))
             .route("/api/unlock_achievement", get(unlock_achievement))
-            .route("/api/init_backend", post(init_backend))
+            .route(
+                "/api/init_backend",
+                post(init_backend).layer(axum::extract::DefaultBodyLimit::max(
+                    crate::utils::path::MAX_NAME_BYTES,
+                )),
+            )
             .route("/api/test_receive_stream", post(test_receive_stream))
             .fallback(get(async || {
                 (

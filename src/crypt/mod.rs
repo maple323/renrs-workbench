@@ -40,130 +40,94 @@ fn decrypt_in_place<'a>(
     Ok(&data[..data.len() - pad_len])
 }
 
-#[allow(unused)]
-pub fn decrypt_to_memory(
+type PackageResult<T> = Result<T, Box<dyn std::error::Error>>;
+
+fn padded_len(len: usize) -> PackageResult<usize> {
+    len.checked_add(16 - len % 16)
+        .ok_or_else(|| "Cipher length overflow.".into())
+}
+
+/// Visit entries in-place. The workbench only counts assets, so neither
+/// decrypted media nor the legacy main script is copied into a second cache.
+fn visit_entries(
     key: &[u8; 32],
-    enc_file: Vec<u8>,
-) -> Result<HashMap<String, Vec<u8>>, Box<dyn std::error::Error>> {
-    let mut data = enc_file;
-    let mut pos: usize = 0;
-    let file_total = data.len();
-
-    // 头部：[IV1(16)][len(4)]
-    if data.len() < 20 {
-        return Err("Invalid enc file: too short.".into());
-    }
-    let iv1 = data[0..16].try_into()?;
-    let cipher_len1 = u32::from_le_bytes(data[16..20].try_into()?) as usize;
-    pos = 20;
-    let Some(block1_end) = pos.checked_add(cipher_len1) else {
-        return Err(format!("Block 1 cipher len {} overflow at offset {}.", cipher_len1, pos).into());
-    };
-    if block1_end > file_total {
-        return Err(format!(
-            "Block 1 cipher len {} > remaining {} bytes at offset {}.",
-            cipher_len1,
-            file_total - pos,
-            pos
-        )
-        .into());
-    }
-    // Block 1：(name_len(1)+data_len(4)) × N ++ IV2(16) ++ PKCS7
+    mut data: Vec<u8>,
+    mut visit: impl FnMut(&str, &[u8]),
+) -> PackageResult<usize> {
+    // [IV1:16][first cipher length:4][three CBC/PKCS7 blocks]
+    let (header, rest) = data
+        .split_at_mut_checked(20)
+        .ok_or("Invalid enc file: too short.")?;
+    let iv1 = header[..16].try_into()?;
+    let first_len = u32::from_le_bytes(header[16..].try_into()?) as usize;
+    let (first, rest) = rest
+        .split_at_mut_checked(first_len)
+        .ok_or("Block 1 cipher len out of range.")?;
     let cipher = Aes256::new(key.into());
-    let block1_plain = decrypt_in_place(&mut data[pos..block1_end], &cipher, &iv1)?;
-
-    let mut b1_pos = 0;
-    let mut headers: Vec<(u8, u32)> = Vec::new();
-    while b1_pos + 21 <= block1_plain.len() {
-        let name_len = block1_plain[b1_pos];
-        b1_pos += 1;
-        let data_len = u32::from_le_bytes(block1_plain[b1_pos..b1_pos + 4].try_into()?);
-        b1_pos += 4;
-        if data_len as usize > file_total {
-            return Err(format!(
-                "Block 1 header #{} invalid: data_len = {} > file total {}.",
-                headers.len() + 1,
-                data_len,
-                file_total
-            )
-            .into());
-        }
-        headers.push((name_len, data_len));
-    }
-    if b1_pos + 16 != block1_plain.len() {
+    let first = decrypt_in_place(first, &cipher, &iv1)?;
+    let records_len = first.len().checked_sub(16).ok_or("Block 1 missing IV.")?;
+    let (records, iv2) = first.split_at(records_len);
+    if records.len() % 5 != 0 {
         return Err("Block 1 format mismatch.".into());
     }
-    let iv2: [u8; 16] = block1_plain[b1_pos..b1_pos + 16].try_into()?;
-    pos += cipher_len1;
 
-    // Block 2 长度：Σ(name_len+data_len) + IV3(16) + text_plain_len(4)
-    let mut plain_len_2: usize = 16 + 4;
-    for &(name_len, data_len) in &headers {
-        plain_len_2 += name_len as usize + data_len as usize;
-    }
-    let cipher_len_2 = plain_len_2 + (16 - plain_len_2 % 16);
-    if pos + cipher_len_2 > file_total {
-        return Err(format!(
-            "Block 2 cipher len {} (plain {} + pad) > remaining {} bytes at offset {}.",
-            cipher_len_2,
-            plain_len_2,
-            file_total - pos,
-            pos
+    // [name length:1][data length:4] entries followed by IV2 in the first block.
+    // Revisit the header records directly, avoiding a second header allocation.
+    let fields = records.chunks_exact(5).map(|record| {
+        (
+            record[0] as usize,
+            u32::from_le_bytes([record[1], record[2], record[3], record[4]]) as usize,
         )
-        .into());
+    });
+    let mut second_len = 20usize; // IV3 + main script length
+    for (name_len, data_len) in fields.clone() {
+        second_len = second_len
+            .checked_add(name_len)
+            .and_then(|n| n.checked_add(data_len))
+            .ok_or("Block 2 length overflow.")?;
     }
-    // Block 2：[name][data] × N ++ IV3(16) ++ text_plain_len(4) ++ PKCS7
-    let block2_plain = decrypt_in_place(&mut data[pos..pos + cipher_len_2], &cipher, &iv2)?;
+    let (second, third) = rest
+        .split_at_mut_checked(padded_len(second_len)?)
+        .ok_or("Block 2 cipher len out of range.")?;
+    let second = decrypt_in_place(second, &cipher, &iv2.try_into()?)?;
+    if second.len() != second_len {
+        return Err("Block 2 format mismatch.".into());
+    }
+    let entry_count = fields.len();
+    let mut cursor = second;
+    for (name_len, data_len) in fields {
+        let (name, remainder) = cursor
+            .split_at_checked(name_len)
+            .ok_or("Missing entry name.")?;
+        let (bytes, remainder) = remainder
+            .split_at_checked(data_len)
+            .ok_or("Missing entry data.")?;
+        visit(std::str::from_utf8(name)?, bytes);
+        cursor = remainder;
+    }
+    let (iv3, length) = cursor.split_at_checked(16).ok_or("Missing IV3.")?;
+    let text_len = u32::from_le_bytes(length.try_into()?) as usize;
+    let third = third
+        .get_mut(..padded_len(text_len)?)
+        .ok_or("Block 3 cipher len out of range.")?;
+    let main = decrypt_in_place(third, &cipher, &iv3.try_into()?)?;
+    if main.len() != text_len {
+        return Err("Block 3 format mismatch.".into());
+    }
+    visit("main", main);
+    Ok(entry_count)
+}
 
-    let mut b2_pos = 0;
-    let mut map: HashMap<String, Vec<u8>> = HashMap::new();
-    for &(name_len, data_len) in &headers {
-        if b2_pos + name_len as usize + data_len as usize > block2_plain.len() {
-            return Err(format!(
-                "Block 2 entry out of range: need {} bytes at offset {}, plain len {}.",
-                name_len as usize + data_len as usize,
-                b2_pos,
-                block2_plain.len()
-            )
-            .into());
-        }
-        let name = String::from_utf8(block2_plain[b2_pos..b2_pos + name_len as usize].to_vec())?;
-        b2_pos += name_len as usize;
-        let file_data = block2_plain[b2_pos..b2_pos + data_len as usize].to_vec();
-        b2_pos += data_len as usize;
-        map.insert(name, file_data);
-    }
-    if b2_pos + 20 > block2_plain.len() {
-        return Err("Block 2 tail (IV3 + TextPlainLen) out of range.".into());
-    }
-    let iv3: [u8; 16] = block2_plain[b2_pos..b2_pos + 16].try_into()?;
-    b2_pos += 16;
-    let text_plain_len = u32::from_le_bytes(block2_plain[b2_pos..b2_pos + 4].try_into()?) as usize;
-    pos += cipher_len_2;
+pub fn inspect_entries(key: &[u8; 32], data: Vec<u8>) -> PackageResult<usize> {
+    visit_entries(key, data, |_, _| {})
+}
 
-    // Block 3：JSON 文本 ++ PKCS7
-    let cipher_len_3 = text_plain_len + (16 - text_plain_len % 16);
-    if pos + cipher_len_3 > file_total {
-        return Err(format!(
-            "Block 3 cipher len {} > remaining {} bytes at offset {} (text_plain_len = {}).",
-            cipher_len_3,
-            file_total - pos,
-            pos,
-            text_plain_len
-        )
-        .into());
-    }
-
-    let block3_plain = decrypt_in_place(&mut data[pos..pos + cipher_len_3], &cipher, &iv3)?;
-    if text_plain_len > block3_plain.len() {
-        return Err(format!(
-            "text_plain_len {} > block3 plain len {}.",
-            text_plain_len,
-            block3_plain.len()
-        )
-        .into());
-    }
-    map.insert("main".to_string(), block3_plain[..text_plain_len].to_vec());
+#[allow(dead_code)]
+pub fn decrypt_to_memory(key: &[u8; 32], data: Vec<u8>) -> PackageResult<HashMap<String, Vec<u8>>> {
+    let mut map = HashMap::new();
+    visit_entries(key, data, |name, bytes| {
+        map.insert(name.to_owned(), bytes.to_vec());
+    })?;
     Ok(map)
 }
 
@@ -178,7 +142,7 @@ pub fn decrypt_aes_key(base64_key: &str) -> Result<[u8; 32], Box<dyn std::error:
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use aes::cipher::BlockCipherEncrypt;
 
@@ -197,6 +161,47 @@ mod tests {
             prev.copy_from_slice(chunk);
         }
         buf
+    }
+
+    pub(crate) fn example(key: &[u8; 32], entries: &[(&str, &[u8])]) -> Vec<u8> {
+        let (iv1, iv2, iv3) = ([1; 16], [2; 16], [3; 16]);
+        let mut headers = Vec::new();
+        let mut files = Vec::new();
+        for (name, bytes) in entries {
+            headers.push(u8::try_from(name.len()).unwrap());
+            headers.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
+            files.extend_from_slice(name.as_bytes());
+            files.extend_from_slice(bytes);
+        }
+        let main = b"{}";
+        headers.extend_from_slice(&iv2);
+        files.extend_from_slice(&iv3);
+        files.extend_from_slice(&(main.len() as u32).to_le_bytes());
+        let first = encrypt_cbc_pkcs7(&headers, key, &iv1);
+        let mut out = iv1.to_vec();
+        out.extend_from_slice(&(first.len() as u32).to_le_bytes());
+        out.extend(first);
+        out.extend(encrypt_cbc_pkcs7(&files, key, &iv2));
+        out.extend(encrypt_cbc_pkcs7(main, key, &iv3));
+        out
+    }
+
+    #[test]
+    fn inspection_matches_legacy_entry_data() {
+        let key = [11; 32];
+        let file = example(&key, &[("图", b"cover"), ("music", b"")]);
+        assert_eq!(inspect_entries(&key, file.clone()).unwrap(), 2);
+        let map = decrypt_to_memory(&key, file).unwrap();
+        assert_eq!(map["图"], b"cover");
+        assert_eq!(map["music"], b"");
+        assert_eq!(map["main"], b"{}");
+    }
+
+    #[test]
+    fn padded_length_accounts_for_full_blocks_and_overflow() {
+        assert_eq!(padded_len(0).unwrap(), 16);
+        assert_eq!(padded_len(16).unwrap(), 32);
+        assert!(padded_len(usize::MAX).is_err());
     }
 
     #[test]

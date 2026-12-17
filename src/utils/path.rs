@@ -3,6 +3,35 @@ use crate::utils::constant::PACKAGE_IDENTIFIER;
 
 use std::{path::PathBuf, sync::OnceLock};
 
+pub(crate) const MAX_NAME_BYTES: usize = 255;
+const MAX_PACKAGE_BYTES: u64 = 128 * 1024 * 1024;
+
+fn check_size(length: u64) -> std::io::Result<usize> {
+    if length > MAX_PACKAGE_BYTES {
+        return Err(std::io::ErrorKind::FileTooLarge.into());
+    }
+    Ok(length as usize)
+}
+
+fn read_package(path: PathBuf) -> std::io::Result<Vec<u8>> {
+    use std::io::{ErrorKind, Read};
+    if !path.symlink_metadata()?.is_file() {
+        return Err(ErrorKind::InvalidInput.into());
+    }
+    let mut file = std::fs::File::open(path)?;
+    let size = check_size(file.metadata()?.len())?;
+    let mut bytes = Vec::new();
+    bytes
+        .try_reserve_exact(size)
+        .map_err(|_| ErrorKind::OutOfMemory)?;
+    bytes.resize(size, 0);
+    file.read_exact(&mut bytes)?;
+    if file.read(&mut [0])? != 0 {
+        return Err(ErrorKind::InvalidData.into());
+    }
+    Ok(bytes)
+}
+
 pub static CONFIG_LOCAL_DIR: OnceLock<PathBuf> = OnceLock::new();
 
 #[cfg(target_os = "android")]
@@ -10,7 +39,8 @@ mod android_path {
     use jni::objects::{JObject, JString};
     use std::ffi::{CString, c_char, c_int, c_void};
     use std::{path::PathBuf, ptr::NonNull};
-    fn with_env<T>(f: impl FnOnce(&mut jni::JNIEnv) -> Result<T, String>) -> Result<T, String> {
+    type AndroidResult<T> = Result<T, Box<dyn std::error::Error>>;
+    fn with_env<T>(f: impl FnOnce(&mut jni::JNIEnv) -> AndroidResult<T>) -> AndroidResult<T> {
         let ctx = ndk_context::android_context();
         let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }
             .map_err(|e| format!("Lifecycle run android env vm from raw is failed! {e}"))?;
@@ -29,7 +59,7 @@ mod android_path {
         }
         Ok(unsafe { JObject::from_raw(ptr.cast()) })
     }
-    pub fn files_dir() -> Result<PathBuf, String> {
+    pub fn files_dir() -> AndroidResult<PathBuf> {
         let ctx = context()?;
         with_env(|env| {
             let file = env
@@ -111,7 +141,7 @@ mod android_path {
             );
             // SAFETY: asset owns this handle until the read completes.
             let length = unsafe { AAsset_getLength64(asset.0.as_ptr()) };
-            let capacity = usize::try_from(length).unwrap_or(0);
+            let capacity = super::check_size(u64::try_from(length)?)?;
             let mut data = Vec::new();
             data.try_reserve_exact(capacity)
                 .map_err(|err| format!("Cannot allocate Android asset {name}: {err}"))?;
@@ -121,13 +151,18 @@ mod android_path {
                 let count =
                     unsafe { AAsset_read(asset.0.as_ptr(), chunk.as_mut_ptr(), chunk.len()) };
                 match count {
-                    count if count < 0 => return Err(format!("Cannot read Android asset: {name}")),
-                    0 => return Ok(data),
+                    count if count < 0 => {
+                        return Err(format!("Cannot read Android asset: {name}").into());
+                    }
+                    0 if data.len() == capacity => return Ok(data),
+                    0 => return Err("Incomplete Android asset".into()),
+                    count if count as usize > capacity - data.len() => {
+                        return Err("Android asset length changed".into());
+                    }
                     count => data.extend_from_slice(&chunk[..count as usize]),
                 }
             }
         })
-        .map_err(Into::into)
     }
 }
 pub fn set_config_local_dir() -> Result<(), Box<dyn std::error::Error>> {
@@ -158,14 +193,17 @@ pub fn set_config_local_dir() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn validate_package_name(name: &str) -> Result<&std::path::Path, &'static str> {
+pub(crate) fn validate_package_name(name: &str) -> Result<&std::path::Path, &'static str> {
     let path = std::path::Path::new(name);
     let mut parts = path.components();
     match (parts.next(), parts.next()) {
         (Some(std::path::Component::Normal(_)), None)
-            if !name.contains(['/', '\\'])
+            if name.len() <= MAX_NAME_BYTES
+                && !name.contains([':', '/', '\\'])
                 && !name.chars().any(char::is_control)
-                && path.extension().and_then(|ext| ext.to_str())
+                && path
+                    .extension()
+                    .and_then(|ext| ext.to_str())
                     .is_some_and(|ext| ext.eq_ignore_ascii_case("rrs")) =>
         {
             Ok(path)
@@ -179,7 +217,7 @@ pub fn get_enc_rrs_file(name: &str) -> Result<Vec<u8>, Box<dyn std::error::Error
 
     // A user-installed package can override the bundled sample for this launch.
     if let Some(dir) = CONFIG_LOCAL_DIR.get() {
-        match std::fs::read(dir.join(filename)) {
+        match read_package(dir.join(filename)) {
             Ok(bytes) => return Ok(bytes),
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
             Err(err) => return Err(err.into()),
@@ -193,12 +231,18 @@ pub fn get_enc_rrs_file(name: &str) -> Result<Vec<u8>, Box<dyn std::error::Error
     if let Ok(exe) = std::env::current_exe() {
         let bundled = exe.parent().and_then(|parent| {
             #[cfg(target_os = "macos")]
-            { parent.parent().map(|contents| contents.join("Resources").join(filename)) }
+            {
+                parent
+                    .parent()
+                    .map(|contents| contents.join("Resources").join(filename))
+            }
             #[cfg(target_os = "ios")]
-            { Some(parent.join(filename)) }
+            {
+                Some(parent.join(filename))
+            }
         });
         if let Some(path) = bundled {
-            match std::fs::read(path) {
+            match read_package(path) {
                 Ok(bytes) => return Ok(bytes),
                 Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
                 Err(err) => return Err(err.into()),
@@ -207,12 +251,23 @@ pub fn get_enc_rrs_file(name: &str) -> Result<Vec<u8>, Box<dyn std::error::Error
     }
 
     #[cfg(not(target_os = "android"))]
-    Ok(std::fs::read(std::env::current_dir()?.join(filename))?)
+    Ok(read_package(std::env::current_dir()?.join(filename))?)
 }
 
 #[cfg(test)]
 mod tests {
     use super::validate_package_name;
+
+    #[test]
+    fn package_read_size_is_bounded_before_allocation() {
+        assert!(super::check_size(super::MAX_PACKAGE_BYTES).is_ok());
+        assert_eq!(
+            super::check_size(super::MAX_PACKAGE_BYTES + 1)
+                .unwrap_err()
+                .kind(),
+            std::io::ErrorKind::FileTooLarge
+        );
+    }
 
     #[test]
     fn accepts_local_rrs_filenames() {
@@ -223,7 +278,15 @@ mod tests {
 
     #[test]
     fn rejects_non_package_names() {
-        for name in ["", "novel.txt", "saved/game.rrs", "draft\n.rrs"] {
+        assert!(validate_package_name(&format!("{}.rrs", "x".repeat(252))).is_err());
+        assert!(validate_package_name(&format!("{}.rrs", "x".repeat(251))).is_ok());
+        for name in [
+            "",
+            "novel.txt",
+            "saved/game.rrs",
+            "draft\n.rrs",
+            "drive:main.rrs",
+        ] {
             assert!(validate_package_name(name).is_err(), "{name}");
         }
     }
