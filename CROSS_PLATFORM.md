@@ -1,60 +1,74 @@
-# 这里简要记录一下 Ren'Rs 的跨平台性！
+# 运行、验证与打包
 
-目前 Ren'Rs 自动换了框架之后，不仅性能++，跨平台性也++了！
+[返回工作台](README.md) · [剧本格式](docs/STORY_FORMAT.md)
 
-我们使用了 Webview（[Wry](https://github.com/tauri-apps/wry) + [Tao](https://github.com/tauri-apps/tao)） 的方式去绘制我们的 UI，性能接近原生！但是在不同操作系统上执行不同的操作。
+## 选一种启动方式
 
-适配了许多冷门的架构和操作系统！
+| 使用场景 | 入口 | 依赖 |
+| --- | --- | --- |
+| 只读短篇或修改 JSON 剧本 | 用桌面浏览器打开 `src/frontend/index.html` | 保留同目录的 CSS 和 JavaScript；不能检查游戏包 |
+| 在本机浏览器中使用全部功能 | `cargo run --locked --no-default-features --features enable-webbrowser` | Rust 稳定版、本机编译工具、浏览器 |
+| 在独立窗口中开发 | `cargo run --locked` | Rust 稳定版、本机编译工具、系统 WebView 和图形环境 |
 
-只要各位的操作系统有**浏览器**这种东西，我就能保证各位的 vn 能够正常运行！
+**浏览器模式。** Rust 程序在 `127.0.0.1:8899` 监听，用 HTTP 提供界面和游戏包检查。它不会生成静态网站。设置环境变量 `RENRS_NO_OPEN=1` 可以关闭自动打开浏览器的行为。浏览器没有弹出时，手动打开 <http://127.0.0.1:8899/>。若端口被占用，先确认已有的程序；关闭浏览器标签页不会停止它，在启动服务的终端按 `Ctrl+C`。
 
-目前这个有两种编译方案：
+**独立窗口。** 默认 feature 是 `enable-desktop`。窗口由 Tao 管理，Wry 加载内置资源，前端通过 [IPC 桥](src/utils/ipc.js) 与 Rust 通信。Windows 需要 MSVC 构建工具、Windows SDK 和 WebView2 运行时；macOS 使用 Xcode 工具链和系统 WebKit；Linux 桌面需要 GTK 3、WebKitGTK 4.1 的开发库和 `pkg-config`。在桌面环境切换到浏览器模式时要加 `--no-default-features`，两个 feature 不能同时启用。
 
-1. 开通一个本地 HTTP 服务器，使用系统 Webview 编译出一个窗口，用于适配 steamworks。以及让玩家有更好的体验！
-2. 开通一个本地 HTTP 服务器，以浏览器访问即可运行窗口界面！
+两种模式使用同一个可执行文件名 `ren-rs-desktop`（Windows 下有 `.exe` 后缀），构建产物默认位于 `target/debug` 或 `target/release`。切换模式会替换同路径的二进制文件。需要同时保留两份时，为每次构建指定不同的 `--target-dir`。
 
-但当各位只想编译 Windows、macOS 或者 x86_64 Linux 时，我强烈建议各位将 enabled-desktop 这个 features 给打开！因为这样的话，编译出来的就是一个窗口，不是浏览器了（
+<a id="rrs"></a>
 
-不过这个窗口目前仅限 Windows、macOS、Linux 平台！并且仅限 x86_64、arm64 架构！不能跨端编译！因为 Webview 只有这几个平台有（
+## 检查 .rrs 游戏包
 
-上面我说的接近原生的意思，就是指当前的 Webview，由于 Web 的原因，运行效率肯定没有原生 UI 来的高，但我这边已经急切的把运行效率拉大了！
+在电脑上用终端启动工作台时，最简单的办法是把 `main.rrs` 放在启动命令所在的工作目录，在 **检查游戏包** 中填写 `main.rrs` 并点 **检查**。请用普通文件，不用符号链接。文件名不得包含路径、冒号或控制字符，含扩展名在内最多 255 个 UTF-8 字节。单个包上限为 128 MiB。
 
-# 后端实现
+程序按下表从左到右查找。**先找到的同名文件优先**，只有文件不存在才查下一处。数据目录不存在时可以自行创建。
 
-说句实话，我们开发团队尝试过很多种不同的 UI 框架！下面介绍一下优缺点吧！
+| 平台 | 优先检查 | 之后检查 |
+| --- | --- | --- |
+| Windows | `%LOCALAPPDATA%\com.xphost.renrs\files` | 启动时的工作目录 |
+| Linux | `$XDG_DATA_HOME/com.xphost.renrs/files`，未设置时为 `~/.local/share/com.xphost.renrs/files` | 启动时的工作目录 |
+| macOS | `~/Library/Application Support/com.xphost.renrs/files` | 应用的 `Contents/Resources`，然后是工作目录 |
+| Android | 应用私有的 `getFilesDir()` | APK 的 `assets` 根目录 |
+| iOS | 应用沙盒下的 `Library/Application Support/com.xphost.renrs/files` | 应用包内可执行文件所在目录，然后是工作目录 |
 
-我将会从以下几点来介绍：
+[查找逻辑](src/utils/path.rs)使用默认应用标识 `com.xphost.renrs`。修改构建标识后应核对路径。Android 和 iOS 的私有目录通常无法像桌面文件夹一样直接浏览。
 
-| Rust UI 框架 | Loongarch64、riscv64 上能否编译 | BSD 上能否编译 | Android、iOS 上能否编译 | 无 GPU 上能否编译 | 能否动态切换后端【OpenGL + llvmpipe】、【Vulkan + lavapipe】、【softbuffer + tiny-skia】 | 能否支持动态递归组件/动态 new 一个矩形到页面/组件树上 | 是否一套代码维护全端 |
-|------------|---------------------------|-----------|-------------------|-------------|--------------------------------------------------------------------------|--------------------------------|------------|
-| Tauri      | ❌                         | ❌         | ✅                 | ❌           | ❌                                                                        | ✅                              | ✅          |
-| Dioxus     | ❌                         | ❌         | ✅                 | ⚠️          | ❌                                                                        | ✅                              | ✅          |
-| Slint      | ✅                         | ✅         | ✅                 | ✅           | ✅                                                                        | ❌                              | ✅          |
-| iced       | ✅                         | ✅         | ❌                 | ✅           | ✅                                                                        | ✅                              | ✅          |
-| eframe     | ⚠️                         | ⚠️         | ✅                 | ✅           | ⚠️                                                                       | ✅                              | ✅          |
-| Xilem      | ❌                         | ❌         | ❌                 | ❌           | ❌                                                                        | ✅                              | ✅          |
-| Bevy       | ⚠️                        | ⚠️        | ✅                 | ✅           | ⚠️                                                                       | ✅                              | ✅          |
+工作台只检查兼容包的结构并返回文件名和资源数，不计入主清单，也不会执行脚本。**检查通过不代表来源可信或剧情可以运行。** 找不到文件时先排查大小写、同名文件和启动目录；格式不兼容时确认文件来自匹配的编译器。正在检查另一个包时，等它完成后再试。
 
-其中：
+## 本地验证
 
-❌：代表完全不支持\
-✅：代表完全支持\
-⚠️：代表可能需要电脑做额外操作才能正常运行
+下面是 Linux 或 macOS 终端中的基本检查。需要 Rust、Node.js 24 和 Python 3.11 或更新版。先激活一个 Python 虚拟环境，确保 8899 端口空闲，再从仓库根目录运行：
 
-上述为我们尝试过的 UI 框架！我们团队并没有采用上述的任何一个框架
+```sh
+python3 -m pip install Pillow==13.0.0
+node --test tests/*.test.cjs
+python3 -m unittest discover -s tests -p 'test_*.py'
+cargo test --locked --no-default-features --features enable-webbrowser
+cargo build --locked --no-default-features --features enable-webbrowser
+python3 tests/browser-smoke.py
+```
 
-不过我们团队现在正在使用（浏览器或者 Wry + Tao）作为首选框架！并且在将来都使用这个框架！
+最后一条命令启动刚编译的调试程序，验证 HTTP 资源、错误响应、事件流和退出流程。如需用真实浏览器验证界面，使用同一个 Python 环境运行：
 
-我们目前尝试的 Webview，将会在不同平台展现出不同的效果，因为 Webview 的局限性，如果硬要追求平台一致性，可能得要用 Electron 这种套 Chromium 的框架。所以为了减小二进制体积，我只能这么做。
+```sh
+python3 -m pip install playwright==1.62.0
+python3 -m playwright install --only-shell chromium
+python3 tests/browser-smoke.py --ui
+```
 
-各位可以随时随地在 features 里面启用 `enable-desktop` 去生成桌面程序！
+如果本机已有可用的 Chromium，可以跳过安装浏览器的命令，改设环境变量 `CHROMIUM_PATH` 指向可执行文件。只测试前端源文件时，可运行 `python3 tests/browser-ui.py`，不依赖 Rust 服务。
 
-如果各位想追求极致跨平台，这里也提供了一个非常棒的方式！那就是浏览器打开！只要各位的 PC 操作系统里面有浏览器，只要浏览器，就可以自动打开一个 HTTP 服务器端口！随后各位只需要在浏览器里面游玩即可！
+### 手动验收
 
-不过，在跨平台方面我们是专业的！各位的 Android、iOS 默认启用的就是 wry 框架！也就是说，各位只能在 PC 端切换浏览器和内置 Webview 两种。。
+1. 走完《灯塔来信》的两条分支，点 **返回首页** 后试一次 **继续阅读**。
+2. 导入 [`last-train.json`](examples/last-train.json)，查看票背，回站台，选一个结局，再用 **上一页** 尝试另一个结局。
+3. 刷新后重选同一份文件，确认能从原处续读。将副本里某个选项的目标改成不存在的页面，确认提示错误且正在读的故事仍然可用。
+4. 如果有兼容的 `.rrs`，先检查它，再输入不存在的文件名。第二次应报告失败，而非沿用上一次的结果。
 
-在打包生成到 steam 时，我强烈建议各位将 `enable-desktop` 给打开！因为这样的话，就会生成的是桌面程序，而不是打开浏览器了（
+## 移动端和发布
 
-在 `enable-desktop` 开启后，各位就可以很方便的执行某些需要权限才能执行的事情，比如说默认打开游戏就播放音乐等直接在前端里无法直接做到的事情。
+[手动构建工作流](.github/workflows/build.yml)列出目标架构、工具版本和打包步骤。产物需按平台与架构分别验证；CI 生成工件不代表已经过真机测试、签名、公证或商店审核。
 
-并且，这里也同样提供直接部署前端的方法！在 features 里面将 enable-webbrowser 给打开即可！这种办法将生成一个纯前端应用！将会在你的 /dist 目录里直接生成一个前端应用！我们甚至可以直接部署到 github.io 甚至哪都可以（只要你的域名支持即可）！
+- **Android**：工程位于 [`gen/android`](gen/android/)，需要 JDK 17、Android SDK、NDK、对应的 Rust target 和 `cargo-mobile2`。在构建前把需要内置的包放入 `gen/android/app/src/main/assets/`。本地调试可从仓库根目录运行 `cargo android run`。未签名 APK 需要自行签名后才能安装，发布密钥不能提交到 Git。
+- **iOS**：需在 macOS 上准备 Xcode、XcodeGen、`cargo-mobile2` 和对应的 Rust target。将内置包放入 `gen/apple/assets/` 后，在 `gen/apple` 中运行 `xcodegen generate`，再回到根目录运行 `cargo apple run`。生成配置见 [`project.yml`](gen/apple/project.yml)。未签名 IPA 不能直接安装到普通真机；请按自己的团队配置签名和描述文件。
