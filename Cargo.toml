@@ -40,7 +40,7 @@ frameworks = ["WebKit"]
 [features]
 default = ["enable-desktop"]
 # 与 webbrowser 互斥
-enable-desktop = ["dep:wry", "dep:tao"]
+enable-desktop = ["dep:wry", "dep:tao", "dep:image"]
 # 与 desktop 互斥
 enable-webbrowser = [
 	"dep:webbrowser",
@@ -57,7 +57,6 @@ FileDescription = "VN Engine for Ren Rs!"
 [dependencies]
 # steamworks-mock = { git = "https://github.com/dagit/steamworks-mock" }
 log = "^0.4"
-serde = { version = "^1.0", features = ["derive"] }
 serde_json = "^1.0"
 tokio = { version = "^1", features = [
 	"rt-multi-thread",
@@ -65,8 +64,6 @@ tokio = { version = "^1", features = [
 	"sync",
 	"time",
 ] }
-# image decode
-image = "^0.25"
 # self add
 rusqlite = { version = "^0.43", features = ["bundled"] } # Rust SQLite wrapper!
 aes = "^0.9"
@@ -94,6 +91,8 @@ futures-util = { version = "^0.3", optional = true, default-features = false, fe
 ] }
 wry = { version = "^0.58", optional = true }
 tao = { version = "^0.38", optional = true }
+# Only the native desktop window decodes the embedded app-icon.png.
+image = { version = "^0.25", optional = true, default-features = false, features = ["png"] }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 dirs = "^7.0"
