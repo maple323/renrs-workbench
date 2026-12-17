@@ -7,7 +7,7 @@
   <link rel="icon" href="./icon.png">
   <title>Ren’Rs · 视觉小说工作台</title>
   <link rel="stylesheet" href="./index.css">
-  <script defer src="./backend.js"></script>
+  <!-- OFFLINE_STORY_DATA -->
   <script defer src="./index.js"></script>
 </head>
 <body>
@@ -21,6 +21,18 @@
         Ren’Rs <span>视觉小说工作台</span>
       </h1>
     </header>
+
+    <section id="featured-story" class="featured" aria-labelledby="featured-title" hidden>
+      <div>
+        <p class="eyebrow">原创互动故事</p>
+        <h2 id="featured-title">雨声档案馆</h2>
+        <p id="featured-summary">离开播还有十分钟。录音里明明下着暴雨，气象站却说那天一滴雨也没下。</p>
+      </div>
+      <div>
+        <button id="open-featured-story" type="button">开始《雨声档案馆》</button>
+        <p id="featured-status" class="status" role="status"></p>
+      </div>
+    </section>
 
     <section class="story" aria-labelledby="story-title">
       <!-- Decorative cover art is self-contained, including when the engine runs offline. -->
@@ -133,16 +145,18 @@
     <div class="tools">
       <section aria-labelledby="local-title">
         <h2 id="local-title">试玩本地剧本</h2>
-        <p id="story-file-help">剧本仅在本机读取，最大 1 MiB。<br>可以先下载示例，修改后再打开。</p>
+        <p id="story-file-help">剧本仅在本机读取，最大 1 MiB。<br>可以导出正在读的剧本，修改后再打开。</p>
         <div class="actions">
           <label class="file-picker" for="story-file">
             选择 JSON 剧本
             <input type="file" id="story-file" accept=".json,application/json" aria-describedby="story-file-help story-file-status">
           </label>
           <button id="download-story" type="button">下载示例剧本</button>
+          <button id="export-current-story" type="button" hidden>导出当前剧本</button>
         </div>
         <p id="story-file-status" class="status" role="status" aria-live="polite"></p>
       </section>
+      <!-- ENGINE_ONLY_START -->
       <section class="package" aria-labelledby="package-title">
         <h2 id="package-title">检查游戏包</h2>
         <p id="package-help">将 <code>.rrs</code> 放入应用数据目录下的 <code>files</code> 文件夹。<br>输入<label for="package-name">文件名</label>检查包内资源，不播放剧情。</p>
@@ -154,6 +168,7 @@
           <p id="package-status" class="status" role="status" aria-live="polite"></p>
         </form>
       </section>
+      <!-- ENGINE_ONLY_END -->
     </div>
   </main>
 </body>

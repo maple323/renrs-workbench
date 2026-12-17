@@ -16,17 +16,24 @@ fn init_logging() {
 // 非 Android 日志
 #[cfg(not(target_os = "android"))]
 fn init_logging() {
-    simple_logger::SimpleLogger::new()
+    // A host embedding the library may have already installed its own logger.
+    let _ = simple_logger::SimpleLogger::new()
         .with_level(log::LevelFilter::Info)
-        .init()
-        .unwrap();
+        .init();
 }
 
-// 桌面端 入口
+// Keep the existing mobile and library entry point; the CLI also needs an exit status.
 pub fn desktop_main() {
+    if let Err(error) = try_desktop_main() {
+        log::error!("{error}");
+    }
+}
+
+pub fn try_desktop_main() -> Result<(), Box<dyn std::error::Error>> {
     init_logging();
-    utils::path::set_config_local_dir().expect("Lifecycle run get config local dir is failed!");
-    backend::my_window::run();
+    utils::path::set_config_local_dir()?;
+    backend::my_window::run()?;
+    Ok(())
 }
 #[cfg(any(target_os = "android", target_os = "ios"))]
 fn stop_unwind<F: FnOnce() -> T, T>(f: F) -> T {

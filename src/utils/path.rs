@@ -170,26 +170,20 @@ pub fn set_config_local_dir() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     }
     #[cfg(target_os = "ios")]
-    CONFIG_LOCAL_DIR
-        .set(
-            PathBuf::from(std::env::var("HOME")?)
-                .join("Library")
-                .join("Application Support")
-                .join(PACKAGE_IDENTIFIER)
-                .join("files"),
-        )
-        .unwrap();
+    let dir = PathBuf::from(std::env::var("HOME")?)
+        .join("Library")
+        .join("Application Support")
+        .join(PACKAGE_IDENTIFIER)
+        .join("files");
     #[cfg(target_os = "android")]
-    CONFIG_LOCAL_DIR.set(android_path::files_dir()?).unwrap();
+    let dir = android_path::files_dir()?;
     #[cfg(not(any(target_os = "ios", target_os = "android")))]
-    CONFIG_LOCAL_DIR
-        .set(
-            dirs::data_local_dir()
-                .ok_or("Lifecycle run failed to read local dir in desktop!")?
-                .join(PACKAGE_IDENTIFIER)
-                .join("files"),
-        )
-        .unwrap();
+    let dir = dirs::data_local_dir()
+        .ok_or("Cannot locate the application data directory.")?
+        .join(PACKAGE_IDENTIFIER)
+        .join("files");
+
+    CONFIG_LOCAL_DIR.get_or_init(|| dir);
     Ok(())
 }
 

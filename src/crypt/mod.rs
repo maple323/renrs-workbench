@@ -1,5 +1,6 @@
 use aes::Aes256;
 use aes::cipher::{BlockCipherDecrypt, KeyInit};
+#[cfg(test)]
 use std::collections::HashMap;
 
 fn decrypt_in_place<'a>(
@@ -122,8 +123,8 @@ pub fn inspect_entries(key: &[u8; 32], data: Vec<u8>) -> PackageResult<usize> {
     visit_entries(key, data, |_, _| {})
 }
 
-#[allow(dead_code)]
-pub fn decrypt_to_memory(key: &[u8; 32], data: Vec<u8>) -> PackageResult<HashMap<String, Vec<u8>>> {
+#[cfg(test)]
+fn decrypt_to_memory(key: &[u8; 32], data: Vec<u8>) -> PackageResult<HashMap<String, Vec<u8>>> {
     let mut map = HashMap::new();
     visit_entries(key, data, |name, bytes| {
         map.insert(name.to_owned(), bytes.to_vec());
@@ -195,6 +196,18 @@ pub(crate) mod tests {
         assert_eq!(map["图"], b"cover");
         assert_eq!(map["music"], b"");
         assert_eq!(map["main"], b"{}");
+    }
+
+    #[test]
+    fn no_partial_package_counts_as_a_complete_inspection() {
+        let key = [16; 32];
+        for length in [0, 15, 16, 17, 31, 32] {
+            let file = example(&key, &[("cover", &vec![42; length])]);
+            assert_eq!(inspect_entries(&key, file.clone()).unwrap(), 1);
+            for end in 0..file.len() {
+                assert!(inspect_entries(&key, file[..end].to_vec()).is_err());
+            }
+        }
     }
 
     #[test]

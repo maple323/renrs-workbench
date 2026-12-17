@@ -23,7 +23,9 @@ def serve_source(route):
     path = urlsplit(route.request.url).path
     if path == "/":
         return route.fulfill(path=FRONTEND / "index.html")
-    if path in ("/index.css", "/index.js", "/backend.js", "/util.js"):
+    if path == "/featured-story.json":
+        return route.fulfill(path=ROOT / "examples" / "rain-archive.json")
+    if path in ("/index.css", "/index.js"):
         return route.fulfill(path=FRONTEND / path[1:])
     if path == "/icon.png":
         return route.fulfill(path=ROOT / "app-icon.png")
@@ -54,14 +56,21 @@ def exercise(page):
     page.set_default_timeout(5000)
     page.goto(URL + "/")
     title = page.locator("#story-title")
+    featured = page.locator("#open-featured-story")
     start = page.get_by_role("button", name="开始短篇")
     picker = page.get_by_label("选择 JSON 剧本")
     filename = page.get_by_role("textbox", name="游戏包文件名")
+    export = page.locator("#export-current-story")
+    expect(export).to_be_hidden()
     expect(title).to_have_text("灯塔来信")
     expect(page.locator("#story-controls")).to_be_hidden()
-    expect(page.locator("#load-package")).to_be_in_viewport(ratio=1)
+    expect(featured).to_be_in_viewport(ratio=1)
+    expect(start).to_be_in_viewport(ratio=1)
+    expect(page.locator("#load-package")).to_be_visible()
     check_layout(page)
 
+    page.keyboard.press("Tab")
+    expect(featured).to_be_focused()
     page.keyboard.press("Tab")
     expect(start).to_be_focused()
     page.keyboard.press("Tab")
@@ -83,10 +92,35 @@ def exercise(page):
     expect(title).to_have_text("最后一班船")
     page.get_by_role("button", name="返回首页").click()
 
+    # No request is needed until the featured button is activated. A failed
+    # first load must leave the cover usable and allow a normal retry.
+    page.route("**/featured-story.json", lambda route: route.fulfill(status=503), times=1)
+    featured.press("Enter")
+    expect(page.locator("#featured-status")).to_contain_text("无法加载")
+    expect(featured).to_be_enabled()
+    expect(title).to_have_text("灯塔来信")
+    featured.press("Enter")
+    expect(page.locator("#story-source")).to_contain_text("雨声档案馆")
+    expect(title).to_have_text("晴，降水量零")
+    expect(title).to_be_focused()
+    page.keyboard.press("Tab")
+    page.keyboard.press("Enter")
+    expect(title).to_have_text("第十九秒")
+    with page.expect_download() as exported:
+        export.click()
+    assert exported.value.path().read_bytes() == (ROOT / "examples" / "rain-archive.json").read_bytes()
+    page.reload()
+    featured.click()
+    expect(title).to_have_text("第十九秒")
+    page.get_by_role("button", name="返回首页").click()
+
+    expect(export).to_be_hidden()
     with page.expect_download() as result:
         page.locator("#download-story").click()
     sample = json.loads(result.value.path().read_bytes())
     assert sample["title"] == "灯塔来信"
+    filename.scroll_into_view_if_needed()
+    expect(page.locator("#load-package")).to_be_in_viewport(ratio=1)
     filename.fill("invalid.txt")
     page.locator("#load-package").click()
     expect(filename).to_have_attribute("aria-invalid", "true")
@@ -133,7 +167,8 @@ def exercise(page):
         },
     }
     upload = {"name": "demo.json", "mimeType": "application/json"}
-    picker.set_input_files({**upload, "buffer": json.dumps(story).encode()})
+    original = b"\xef\xbb\xbf" + json.dumps(story, indent=2).encode() + b"\r\n"
+    picker.set_input_files({**upload, "buffer": original})
     expect(title).to_have_text(long_word)
     expect(page.locator(".coast")).to_be_hidden()
     expect(page.locator("#story-text b")).to_have_count(0)
@@ -144,9 +179,14 @@ def exercise(page):
     expect(picker).to_be_focused()
     expect(title).to_have_text(long_word)
 
+    # Failed imports must not erase or silently reformat a validated draft.
+    with page.expect_download() as exported:
+        export.click()
+    assert exported.value.path().read_bytes() == original
+
     # A successful read updates the story, but must not take focus back from
     # a different control the user reached while file reading was pending.
-    page.evaluate("""() => {
+    pause_read = """() => {
         const read = File.prototype.arrayBuffer;
         File.prototype.arrayBuffer = function () {
             File.prototype.arrayBuffer = read;
@@ -154,7 +194,8 @@ def exercise(page):
                 window.completeRead = () => { resolve(read.call(this)); };
             });
         };
-    }""")
+    }"""
+    page.evaluate(pause_read)
     picker.set_input_files({**upload, "buffer": json.dumps(story).encode()})
     expect(picker).to_be_disabled()
     download.focus()
@@ -170,6 +211,29 @@ def exercise(page):
     expect(title).to_have_text(long_word)
     page.get_by_role("button", name="返回首页").click()
     expect(page.locator(".coast")).to_be_visible()
+
+    # A navigation while a file is pending supersedes that read. Neither its
+    # success nor its error should replace the reader's newer selection.
+    for action, expected, payload in (
+        ("返回首页", "灯塔来信", json.dumps(story).encode()),
+        ("沿堤岸去灯塔", "灯塔的守夜人", json.dumps(story).encode()),
+        ("留在码头等船靠岸", "最后一班船", b"{"),
+    ):
+        start.click()
+        page.evaluate(pause_read)
+        picker.set_input_files({**upload, "buffer": payload})
+        expect(picker).to_be_disabled()
+        page.get_by_role("button", name=action).click()
+        page.evaluate("window.completeRead()")
+        expect(picker).to_be_enabled()
+        expect(title).to_have_text(expected)
+        expect(export).to_be_hidden()
+        expect(title).to_be_focused()
+        expect(picker).not_to_have_attribute("aria-invalid", "true")
+        expect(page.locator("#story-file-status")).not_to_contain_text("正在读取")
+        if action != "返回首页":
+            page.get_by_role("button", name="返回首页").click()
+
     page.evaluate("document.documentElement.style.fontSize = '200%'")
     check_layout(page)
     page.emulate_media(forced_colors="active")
@@ -190,4 +254,4 @@ if __name__ == "__main__":
         exercise(page)
         assert not errors, errors
         browser.close()
-        print("Reader: keyboard, resume, JSON, validation, reflow, forced colors and 404 passed.")
+        print("Reader: keyboard, featured retry, resume, exact JSON export, navigation races, reflow, forced colors and 404 passed.")

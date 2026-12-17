@@ -43,6 +43,32 @@ h1 span {
   letter-spacing: .065em;
 }
 
+.featured {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  column-gap: 2rem;
+  row-gap: 1rem;
+  padding: clamp(1rem, 4vw, 1.875rem);
+  margin-bottom: clamp(1rem, 3vw, 1.75rem);
+  border: 1px solid #416973;
+  border-radius: .875rem;
+  background: linear-gradient(110deg, #19303d, #164855 68%, #253951);
+}
+.featured h2 {
+  margin-block: .2rem;
+  font: bold clamp(1.45rem, 6vw, 2.1rem)/1.35 var(--serif);
+}
+#featured-summary { color: #e4eeee; }
+#open-featured-story {
+  background: var(--focus);
+  border-color: transparent;
+  color: #122935;
+}
+#open-featured-story:enabled:hover { background: #c6f6fa; color: #122935; }
+#open-featured-story:disabled { background: transparent; color: var(--muted); border-color: #90abb4; }
+
 /* The cover stacks above the story on narrow screens, never behind its text. */
 .story {
   position: relative;
@@ -111,7 +137,7 @@ button, .file-picker {
 }
 .reading-footer { display: flex; flex-wrap: wrap; align-items: center; column-gap: 1.5rem; }
 #story-controls { margin-top: .6rem; gap: .4rem 1rem; }
-#story-controls button, #download-story {
+#story-controls button, #download-story, #export-current-story {
   min-height: 2.75rem;
   padding-inline: .2rem;
   border-color: transparent;
@@ -137,7 +163,7 @@ button:disabled { cursor: wait; color: var(--muted); border-color: #627983; }
 @media (hover: hover) {
   button:enabled:hover, .file-picker:hover { background: #304f5d; border-color: var(--ink); }
   #story-actions button:is(:only-child, :has(+ #start-story)):hover { background: #ffe1ae; }
-  #story-controls button:hover, #download-story:hover { color: var(--ink); }
+  #story-controls button:hover, #download-story:hover, #export-current-story:hover { color: var(--ink); }
 }
 @media (prefers-reduced-motion: no-preference) {
   button { transition: background-color 150ms, border-color 150ms; }

@@ -45,6 +45,7 @@ enable-desktop = ["dep:wry", "dep:tao", "dep:image"]
 enable-webbrowser = [
 	"dep:webbrowser",
 	"dep:axum",
+	"dep:tokio",
 	"dep:futures-util",
 ]
 # 必须启用 desktop 才能正常使用！
@@ -55,23 +56,15 @@ LegalCopyright = "Copyright © 2026"
 FileDescription = "VN Engine for Ren Rs!"
 
 [dependencies]
-# steamworks-mock = { git = "https://github.com/dagit/steamworks-mock" }
 log = "^0.4"
 serde_json = "^1.0"
-tokio = { version = "^1", features = [
-	"rt-multi-thread",
-	"net",
-	"sync",
-	"time",
-] }
-# self add
-rusqlite = { version = "^0.43", features = ["bundled"] } # Rust SQLite wrapper!
 aes = "^0.9"
 base64 = "^0.23"
 
 # platform
 [target.'cfg(not(any(target_os = "windows", target_os = "macos", all(target_os = "linux", target_arch = "x86_64"), all(target_os = "linux", target_arch = "aarch64"), target_os = "android", target_os = "ios")))'.dependencies]
-axum = { version = "^0.8" }
+axum = { version = "^0.8", default-features = false, features = ["http1", "tokio", "json"] }
+tokio = { version = "^1", features = ["rt", "net", "sync", "time"] }
 webbrowser = { version = "^1" }
 # axum dependencies
 futures-util = { version = "^0.3", default-features = false, features = [
@@ -83,7 +76,8 @@ wry = "^0.58"
 tao = "^0.38"
 
 [target.'cfg(any(target_os = "windows", target_os = "macos", all(target_os = "linux", target_arch = "x86_64"), all(target_os = "linux", target_arch = "aarch64")))'.dependencies]
-axum = { version = "^0.8", optional = true }
+axum = { version = "^0.8", optional = true, default-features = false, features = ["http1", "tokio", "json"] }
+tokio = { version = "^1", optional = true, features = ["rt", "net", "sync", "time"] }
 webbrowser = { version = "^1", optional = true }
 # axum dependencies
 futures-util = { version = "^0.3", optional = true, default-features = false, features = [

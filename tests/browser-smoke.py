@@ -1,6 +1,7 @@
 """Smoke-test a local browser build; never send requests to an existing server."""
 
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -45,18 +46,31 @@ def exercise(child):
     assert status == 200 and "灯塔来信".encode() in page
     status, mime, icon = request("/icon.png")
     assert status == 200 and mime == "image/png" and icon.startswith(b"\x89PNG")
-    for path in ("/index.js", "/index.css", "/backend.js", "/util.js"):
+    for path in ("/index.js", "/index.css"):
         assert request(path)[0] == 200, path
-    assert request("/api/init_backend", "POST", b"absent.rrs")[0] == 400
+    status, mime, story = request("/featured-story.json")
+    assert status == 200 and mime == "application/json"
+    assert story == (ROOT / "examples/rain-archive.json").read_bytes()
+    assert json.loads(story)["title"] == "雨声档案馆"
+    assert request("/missing/page")[0] == 404
+    assert request("/api/unlock_achievement")[0] == 501
+    for name in (b"absent.rrs", b"x" * 252 + b".rrs"):
+        status, mime, body = request("/api/init_backend", "POST", name)
+        assert status == 400 and mime == "application/json" and json.loads(body)["error"]
+    assert request("/api/test_receive_stream", "POST", b"x" * 513)[0] == 413
     status, mime, events = request("/api/test_receive_stream", "POST", b"OK")
     assert status == 200 and mime.startswith("text/event-stream")
     assert b"data: O" in events and b"data: K" in events
     assert request("/api/exit")[0] == 405
     if child.poll() is not None:
         raise RuntimeError("Test backend stopped unexpectedly; not issuing shutdown")
-    assert request("/api/exit", "PUT")[0] == 200
-    assert child.wait(timeout=5) == 0
-    print("Browser backend: start, UI assets, missing package, streaming, and graceful exit passed.")
+    # A still-open stream would take over half a minute to finish on its own.
+    stream = urllib.request.Request(BASE + "/api/test_receive_stream", data=b"x" * 128)
+    with CLIENT.open(stream, timeout=5) as pending:
+        assert pending.status == 200
+        assert request("/api/exit", "PUT")[0] == 200
+        assert child.wait(timeout=5) == 0
+    print("Browser backend: startup, static story, inspector, bounded streams and shutdown passed.")
 
 
 def main():
@@ -74,6 +88,12 @@ def main():
             )
             try:
                 wait_for_bind(child, log)
+                # A second launch must not panic or interfere with the first one.
+                second = subprocess.run(
+                    [str(BINARY)], cwd=scratch, env=env, capture_output=True, timeout=5
+                )
+                assert second.returncode == 1 and b"127.0.0.1:8899" in second.stderr, second
+                assert b"panicked" not in second.stderr
                 if args.ui:
                     subprocess.run(
                         [sys.executable, str(ROOT / "tests/browser-ui.py")],

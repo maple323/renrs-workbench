@@ -1,5 +1,6 @@
-use super::*;
+use super::{MAX_STREAM_BYTES, WINDOW_ICON, asset, package};
 use crate::steamworks::steamworks::unlock_achievement;
+use crate::utils::constant::PACKAGE_NAME;
 use std::time::Duration;
 #[path = "stream_tasks.rs"]
 mod stream_tasks;
@@ -18,7 +19,7 @@ enum UserEvent {
     IpcResponse { payload: String },
     UnlockSteamAchievement { name: String },
 }
-pub fn run() {
+pub fn run() -> std::io::Result<()> {
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     let event_proxy = event_loop.create_proxy();
     log::info!("get backend signal, start init window!");
@@ -82,7 +83,7 @@ pub fn run() {
             }
             _ => (),
         }
-    });
+    })
 }
 
 // 使用 IPC 进行通信。
@@ -93,7 +94,7 @@ fn handle_ipc(event_proxy: EventLoopProxy<UserEvent>, tasks: Streams, msg: &str)
         return;
     }
     let id = msg["id"].as_u64().unwrap_or(0);
-    let kind = msg["kind"].as_str().unwrap_or("fetch_all");
+    let kind = msg["kind"].as_str().unwrap_or("");
     match kind {
         // 取消流式路由
         "cancel" => tasks.cancel(id),
@@ -198,66 +199,64 @@ fn handle_ipc(event_proxy: EventLoopProxy<UserEvent>, tasks: Streams, msg: &str)
         }
         // 流式 fetch 路由
         "fetch-stream" => {
-            let method = msg["method"].as_str().unwrap_or("GET").to_string();
-            let path = msg["path"].as_str().unwrap_or("/").to_string();
-            let query = msg["query"].as_str().unwrap_or("").to_string();
-            let body = msg["body"].as_str().unwrap_or("").to_string();
-            let (status, headers, frames): (u16, Value, Box<dyn Iterator<Item = String> + Send>) =
-                match path.as_str() {
-                    "/api/test_receive_stream" => {
-                        let body = serde_json::json!({
-                            "method": method, "path": path, "query": query, "body": body
-                        })
-                        .to_string();
-                        let chars: Vec<String> = body.chars().map(|c| c.to_string()).collect();
-                        let frames = chars.into_iter().map(|c| {
-                            std::thread::sleep(Duration::from_millis(300));
-                            let mut s = String::new();
-                            for line in c.split('\n') {
-                                s.push_str("data: ");
-                                s.push_str(line);
-                                s.push('\n');
-                            }
-                            s.push('\n');
-                            s
-                        });
-                        (
-                            200,
-                            serde_json::json!({"Content-Type": "text/event-stream"}),
-                            Box::new(frames),
-                        )
-                    }
-                    _ => (
-                        404,
-                        serde_json::json!({"Content-Type": "text/plain"}),
-                        Box::new(std::iter::once(format!("ipc: no route for {}", path))),
-                    ),
-                };
-            let task = tasks.start(id);
+            let reject = |status: u16| {
+                for reply in [
+                    serde_json::json!({"id": id, "kind": "fetch-stream-respond", "status": status}),
+                    serde_json::json!({"id": id, "kind": "fetch-stream-end"}),
+                ] {
+                    let _ = event_proxy.send_event(UserEvent::IpcResponse {
+                        payload: reply.to_string(),
+                    });
+                }
+            };
+            let path = msg["path"].as_str().unwrap_or("/");
+            if path != "/api/test_receive_stream" {
+                return reject(404);
+            }
+            let method = msg["method"].as_str().unwrap_or("GET");
+            let query = msg["query"].as_str().unwrap_or("");
+            let body = msg["body"].as_str().unwrap_or("");
+            if [method, query, body]
+                .iter()
+                .any(|text| text.len() > MAX_STREAM_BYTES)
+            {
+                return reject(413);
+            }
+            // Retain one bounded JSON string instead of one allocation for every character.
+            let body = serde_json::json!({
+                "method": method, "path": path, "query": query, "body": body
+            })
+            .to_string();
+            if body.len() > MAX_STREAM_BYTES {
+                return reject(413);
+            }
+            let Some(task) = tasks.try_start(id) else {
+                return reject(503);
+            };
             let proxy = event_proxy.clone();
             let worker = std::thread::Builder::new().spawn(move || {
-                let send = |payload: String| {
-                    proxy
-                        .send_event(UserEvent::IpcResponse { payload: payload })
-                        .is_ok()
-                };
+                let send =
+                    |payload: String| proxy.send_event(UserEvent::IpcResponse { payload }).is_ok();
                 if task.cancelled()
                     || !send(
                         serde_json::json!({
                             "id": id,
                             "kind": "fetch-stream-respond",
-                            "headers": headers,
-                            "status": status
+                            "headers": {"Content-Type": "text/event-stream"},
+                            "status": 200
                         })
                         .to_string(),
                     )
                 {
                     return;
                 }
-                for frame in frames {
+                for character in body.chars() {
+                    std::thread::sleep(Duration::from_millis(300));
                     if task.cancelled() {
                         return;
                     }
+                    // JSON escapes CR and LF, so each character fits a single SSE line.
+                    let frame = format!("data: {character}\n\n");
                     if !send(
                         serde_json::json!({
                             "id": id,
@@ -274,14 +273,7 @@ fn handle_ipc(event_proxy: EventLoopProxy<UserEvent>, tasks: Streams, msg: &str)
                 }
             });
             if worker.is_err() {
-                for reply in [
-                    serde_json::json!({"id": id, "kind": "fetch-stream-respond", "status": 503}),
-                    serde_json::json!({"id": id, "kind": "fetch-stream-end"}),
-                ] {
-                    let _ = event_proxy.send_event(UserEvent::IpcResponse {
-                        payload: reply.to_string(),
-                    });
-                }
+                reject(503);
             }
         }
         _ => {}
@@ -327,59 +319,12 @@ fn build_webview(
             handle_ipc(event_proxy.clone(), tasks.clone(), request.body());
         })
         .with_custom_protocol("renrs".to_string(), |_, request| {
-            let path = request.uri().path().to_string();
-            // let body = String::from_utf8(request.body().clone()).unwrap();
-            match path.as_str() {
-                "/" => {
-                    return Response::builder()
-                        .status(200)
-                        .header("Content-Type", "text/html")
-                        .body(INDEX_HTML.as_bytes().into())
-                        .unwrap();
-                }
-                "/icon.png" => {
-                    return Response::builder()
-                        .status(200)
-                        .header("Content-Type", "image/png")
-                        .body(WINDOW_ICON.into())
-                        .unwrap();
-                }
-                "/index.css" => {
-                    return Response::builder()
-                        .status(200)
-                        .header("Content-Type", "text/css")
-                        .body(INDEX_CSS.as_bytes().into())
-                        .unwrap();
-                }
-                "/index.js" => {
-                    return Response::builder()
-                        .status(200)
-                        .header("Content-Type", "text/javascript")
-                        .body(INDEX_JS.as_bytes().into())
-                        .unwrap();
-                }
-                "/util.js" => {
-                    return Response::builder()
-                        .status(200)
-                        .header("Content-Type", "text/javascript")
-                        .body(UTIL_JS.as_bytes().into())
-                        .unwrap();
-                }
-                "/backend.js" => {
-                    return Response::builder()
-                        .status(200)
-                        .header("Content-Type", "text/javascript")
-                        .body(BACKEND_JS.as_bytes().into())
-                        .unwrap();
-                }
-                _ => {
-                    return Response::builder()
-                        .status(404)
-                        .header("Content-Type", "text/html")
-                        .body(HTML_404.as_bytes().into())
-                        .unwrap();
-                }
-            }
+            let (status, mime, bytes) = asset(request.uri().path());
+            Response::builder()
+                .status(status)
+                .header("Content-Type", mime)
+                .body(bytes.into())
+                .expect("static response uses fixed valid headers and status")
         });
     #[cfg(any(
         target_os = "windows",

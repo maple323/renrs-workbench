@@ -1,24 +1,29 @@
-use super::*;
+use super::{MAX_STREAM_BYTES, asset, package};
 use axum::{
     Extension, Router,
-    http::{StatusCode, header},
-    response::{
-        Html, IntoResponse, Response, Sse,
-        sse::{Event, KeepAlive},
-    },
+    extract::DefaultBodyLimit,
+    http::{StatusCode, Uri, header},
+    response::{IntoResponse, Response, Sse, sse::Event},
     routing::{get, post, put},
 };
 use futures_util::{Stream, StreamExt, stream};
-use std::{convert::Infallible, sync::Arc};
-use tokio::sync::Notify;
+use std::{convert::Infallible, io};
+use tokio::sync::watch;
 
-async fn exit(Extension(shutdown): Extension<Arc<Notify>>) -> StatusCode {
-    shutdown.notify_one();
+async fn static_file(uri: Uri) -> impl IntoResponse {
+    let (status, mime, bytes) = asset(uri.path());
+    (
+        StatusCode::from_u16(status).expect("fixed static status"),
+        [(header::CONTENT_TYPE, mime)],
+        bytes,
+    )
+}
+
+async fn exit(Extension(shutdown): Extension<watch::Sender<()>>) -> StatusCode {
+    let _ = shutdown.send(());
     StatusCode::OK
 }
-async fn unlock_achievement() -> StatusCode {
-    return StatusCode::OK;
-}
+
 async fn init_backend(name: Result<String, axum::extract::rejection::StringRejection>) -> Response {
     let (status, result) = match name
         .map_err(|_| package::invalid_name())
@@ -35,107 +40,70 @@ async fn init_backend(name: Result<String, axum::extract::rejection::StringRejec
     )
         .into_response()
 }
-async fn test_receive_stream(body: String) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
-    let stream = stream::iter(body.chars().collect::<Vec<char>>()).then(|c| async move {
-        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-        Ok::<_, Infallible>(Event::default().data(c.to_string()))
-    });
-    Sse::new(stream).keep_alive(KeepAlive::default())
+
+async fn test_receive_stream(
+    Extension(mut shutdown): Extension<watch::Receiver<()>>,
+    body: String,
+) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
+    let stream = stream::iter(body.chars().collect::<Vec<_>>())
+        .then(|c| async move {
+            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+            Ok::<_, Infallible>(Event::default().data(c.to_string()))
+        })
+        // Axum waits for open responses on shutdown. Stop pending streams too.
+        .take_until(async move {
+            let _ = shutdown.changed().await;
+        });
+    Sse::new(stream)
 }
-pub fn run() {
-    let rt = tokio::runtime::Runtime::new().unwrap();
+
+pub fn run() -> io::Result<()> {
+    // Only the package reader is blocking. Offload that single job above,
+    // rather than starting a pool sized to every CPU for a loopback UI.
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
     rt.block_on(async {
-        let shutdown = Arc::new(Notify::new());
+        let (stop, mut shutdown) = watch::channel(());
         let app = Router::new()
-            .route(
-                "/",
-                get(async || -> Html<&'static str> { Html(INDEX_HTML) }),
-            )
-            .route(
-                "/icon.png",
-                get(async || {
-                    (
-                        StatusCode::OK,
-                        [(header::CONTENT_TYPE, "image/png")],
-                        WINDOW_ICON,
-                    )
-                }),
-            )
-            .route(
-                "/index.css",
-                get(async || {
-                    (
-                        StatusCode::OK,
-                        [(header::CONTENT_TYPE, "text/css")],
-                        INDEX_CSS,
-                    )
-                }),
-            )
-            .route(
-                "/index.js",
-                get(async || {
-                    (
-                        StatusCode::OK,
-                        [(header::CONTENT_TYPE, "text/javascript")],
-                        INDEX_JS,
-                    )
-                }),
-            )
-            .route(
-                "/util.js",
-                get(async || {
-                    (
-                        StatusCode::OK,
-                        [(header::CONTENT_TYPE, "text/javascript")],
-                        UTIL_JS,
-                    )
-                }),
-            )
-            .route(
-                "/backend.js",
-                get(async || {
-                    (
-                        StatusCode::OK,
-                        [(header::CONTENT_TYPE, "text/javascript")],
-                        BACKEND_JS,
-                    )
-                }),
-            )
             .route("/api/exit", put(exit))
-            .route("/api/unlock_achievement", get(unlock_achievement))
+            .route(
+                "/api/unlock_achievement",
+                get(async || StatusCode::NOT_IMPLEMENTED),
+            )
             .route(
                 "/api/init_backend",
-                post(init_backend).layer(axum::extract::DefaultBodyLimit::max(
-                    crate::utils::path::MAX_NAME_BYTES,
-                )),
+                post(init_backend).layer(DefaultBodyLimit::max(crate::utils::path::MAX_NAME_BYTES)),
             )
-            .route("/api/test_receive_stream", post(test_receive_stream))
-            .fallback(get(async || {
-                (
-                    StatusCode::NOT_FOUND,
-                    [(header::CONTENT_TYPE, "text/html")],
-                    HTML_404,
-                )
-            }))
+            .route(
+                "/api/test_receive_stream",
+                post(test_receive_stream).layer(DefaultBodyLimit::max(MAX_STREAM_BYTES)),
+            )
+            .fallback(get(static_file))
+            .layer(Extension(stop))
             .layer(Extension(shutdown.clone()));
         let addr = "127.0.0.1:8899";
-        let listener = tokio::net::TcpListener::bind(addr)
-            .await
-            .expect("Failed to bind port 8899");
+        let listener = tokio::net::TcpListener::bind(addr).await.map_err(|err| {
+            io::Error::new(
+                err.kind(),
+                format!("无法启动工作台（{addr}），请检查是否已启动或端口被占用：{err}"),
+            )
+        })?;
         let url = "http://127.0.0.1:8899";
         log::info!("Browser backend listening at {}", url);
         if std::env::var_os("RENRS_NO_OPEN").is_none() {
-            std::thread::spawn(move || {
+            if let Err(err) = std::thread::Builder::new().spawn(move || {
                 if let Err(e) = webbrowser::open(url) {
                     log::warn!("Could not open a browser ({e}); open {url} manually");
                 }
-            });
+            }) {
+                log::warn!("Could not start a browser worker ({err}); open {url} manually");
+            }
         }
-        if let Err(e) = axum::serve(listener, app)
-            .with_graceful_shutdown(async move { shutdown.notified().await })
+        axum::serve(listener, app)
+            .with_graceful_shutdown(async move {
+                let _ = shutdown.changed().await;
+            })
             .await
-        {
-            log::error!("Server error: {}", e);
-        }
-    });
+    })
 }

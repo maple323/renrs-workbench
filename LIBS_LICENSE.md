@@ -19,7 +19,6 @@
 | [ndk-context](https://crates.io/crates/ndk-context/0.1.1) | 0.1.1 | `MIT OR Apache-2.0` |
 | [ndk-glue](https://crates.io/crates/ndk-glue/0.7.0) | 0.7.0 | `MIT OR Apache-2.0` |
 | [objc2-foundation](https://crates.io/crates/objc2-foundation/0.3.2) | 0.3.2 | `MIT` |
-| [rusqlite](https://crates.io/crates/rusqlite/0.43.0) | 0.43.0 | `MIT` |
 | [serde_json](https://crates.io/crates/serde_json/1.0.157) | 1.0.157 | `MIT OR Apache-2.0` |
 | [simple_logger](https://crates.io/crates/simple_logger/5.2.0) | 5.2.0 | `MIT` |
 | [steamworks](https://crates.io/crates/steamworks/0.13.1) | 0.13.1 | `MIT / Apache-2.0` |

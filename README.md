@@ -1,16 +1,18 @@
 # Ren’Rs 工作台
 
-用一个 JSON 文件写分支故事，在本机逐条试玩。工作台自带互动短篇《灯塔来信》，也能检查已有的 Ren’Rs `.rrs` 游戏包。
+**[▶ 在线试玩《雨声档案馆》](https://maple323.github.io/renrs-workbench/)** · [离线下载](https://github.com/maple323/renrs-workbench/releases)
 
-[写第一篇故事](docs/STORY_FORMAT.md) · [示例剧本](examples/last-train.json) · [运行与打包](CROSS_PLATFORM.md)
+用一个 JSON 文件写分支故事，在本机试玩、回退、续读，再导出原稿继续改。工作台收录《雨声档案馆》和《灯塔来信》，完整版也能检查已有的 Ren’Rs `.rrs` 游戏包。
 
-![Ren’Rs 工作台首页：海边灯塔与《灯塔来信》封面，下方是本地剧本和游戏包入口](docs/workbench.png)
+[写第一篇故事](docs/STORY_FORMAT.md) · [《雨声档案馆》剧本](examples/rain-archive.json) · [运行与打包](CROSS_PLATFORM.md)
+
+![Ren’Rs 工作台首页：雨声档案馆试玩入口与灯塔来信封面](docs/workbench.png)
 
 ## 先读一篇，无需编译
 
-1. 从本页 **Code → Download ZIP** 下载并解压整个仓库，用桌面浏览器打开 `src/frontend/index.html`。
-2. 点 **开始短篇**。在码头，你可以沿堤岸去找守夜人，也可以原地等船。点 **回到码头**，换一条路试试。
-3. 点 **选择 JSON 剧本**，打开解压目录里的 [`examples/last-train.json`](examples/last-train.json)。这篇《开往昨天的末班车》有一条可以反复查看的线索和两个结局。
+1. 从[发布页](https://github.com/maple323/renrs-workbench/releases)下载 **renrs-rain-archive.html**，双击打开。不需要安装或联网。
+2. 点 **开始《雨声档案馆》**。距离开播还有十分钟，一名女孩却说你选的暴雨录音是她外婆用锅炒的。你会播什么？读完再看[分支图（含三个结局的剧透）](docs/RAIN_ARCHIVE_MAP.md)。
+3. 想修改剧本？打开故事后点 **导出当前剧本**；导出的 JSON 只包含原稿，不包含你的阅读进度。编辑后用 **选择 JSON 剧本** 重新打开。ZIP 版另附剧本与分支图。
 
 想写自己的故事？点 **下载示例剧本**，用文本编辑器打开 `lighthouse.json`，改一句台词、保存，再选一次文件。[剧本格式说明](docs/STORY_FORMAT.md)里有一个可以直接复制的两页故事。
 
@@ -41,6 +43,8 @@ cargo run --locked --no-default-features --features enable-webbrowser
 
 - [平台依赖、本地测试和移动端打包](CROSS_PLATFORM.md)
 - [自动检查](.github/workflows/check.yml) · [手动打包](.github/workflows/build.yml)
+- 生成离线包：`python3 scripts/package_offline.py dist/offline`
+- 检查自定义剧本：`node scripts/check-story.cjs examples/rain-archive.json`。会标出起点走不到的页面，以及进入后无法走到任何结局的页面。
 
 ## 来源与许可
 

@@ -44,6 +44,11 @@ jobs:
         run: |
           python3 -m playwright install --with-deps --only-shell chromium
           python3 tests/browser-smoke.py --ui
+      - name: Replay story paths from actual offline release files
+        run: |
+          dir="$(mktemp -d)"
+          python3 scripts/package_offline.py "$dir"
+          python3 tests/browser-offline.py "$dir"
 
   desktop:
     runs-on: ubuntu-24.04
