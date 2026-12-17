@@ -1,0 +1,964 @@
+{
+  "id": "rain-archive-v2",
+  "title": "雨声档案馆",
+  "start": "studio",
+  "clues": [
+    "right_channel",
+    "meal_ticket",
+    "umbrella_secret"
+  ],
+  "endings": [
+    "silence",
+    "thunder",
+    "city",
+    "archive"
+  ],
+  "characters": [
+    {
+      "name": "陈默",
+      "description": "主角，市广播电台深夜档《声纹志》档案员兼主播，原声洁癖，靠今晚保住栏目"
+    },
+    {
+      "name": "许小满",
+      "description": "17岁高二女生，脾气冲、防备心重，提着黑塑料袋裹着的瘪边铁炒锅冲来抢磁带阻止播出"
+    },
+    {
+      "name": "周兰",
+      "description": "小满外婆，戴助听器，温和却通透"
+    },
+    {
+      "name": "林导播",
+      "description": "耳麦里的冷酷制作人，每两分钟催倒计时"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "studio",
+      "clock": "19:50:00",
+      "title": "0.0 毫米",
+      "stage": {
+        "weather": "clear",
+        "lamp": "off"
+      },
+      "audio": {
+        "beds": [
+          "tape_hiss"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "林导播",
+          "mood": "耳麦",
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "「陈默，十分钟。台长今晚也在车里听，别出岔子。」"
+        },
+        {
+          "speaker": "陈默",
+          "mood": "看传真",
+          "sfx": null,
+          "hud": null,
+          "artifact": {
+            "title": "气象局核验单",
+            "lines": [
+              "2017.07.23 白杨里观测站 晴 0.0mm"
+            ]
+          },
+          "text": "「……等等。零点零毫米。白杨里那天一滴雨都没下。那我耳朵里这十二分钟特大暴雨……是从哪儿录的？」"
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": "glass_impact",
+          "hud": {
+            "shake": true
+          },
+          "artifact": null,
+          "text": "铁锅猛砸隔音玻璃门，画面微震"
+        },
+        {
+          "speaker": "女孩",
+          "mood": "隔玻璃大喊",
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "「把！带！子！关！了！别播！那场雨是我外婆拿锅炒的！」"
+        },
+        {
+          "speaker": "林导播",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "「保安呢？！陈默你别管外面那个疯丫头，把推子试好，气象局的数据谁会去查——」"
+        }
+      ],
+      "choices": [
+        {
+          "label": "戴上监听耳机核对磁带",
+          "to": "tape"
+        },
+        {
+          "label": "无视导播拉开隔音门放她进来",
+          "to": "pan"
+        }
+      ]
+    },
+    {
+      "id": "tape",
+      "clock": "19:51:30",
+      "title": "第十九秒的破绽",
+      "stage": {
+        "weather": "clear",
+        "lamp": "off"
+      },
+      "audio": {
+        "beds": [
+          "tape_hiss",
+          "mung_rain",
+          "projector_r"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": {
+            "waveform": "inspect"
+          },
+          "artifact": null,
+          "text": "波形条放大进入声纹检视模式"
+        },
+        {
+          "speaker": "陈默",
+          "mood": "倒带至 00:15",
+          "sfx": "tape_rewind",
+          "hud": null,
+          "artifact": null,
+          "text": "「雨点落在地面的分布应该是随机泊松过程。哪怕是铁皮棚，也不会有周期性。」"
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": "pot_grain_l",
+          "hud": null,
+          "artifact": null,
+          "text": "00:19.4 左声道一颗颗粒滚过金属弧面"
+        },
+        {
+          "speaker": "陈默",
+          "mood": "猛按暂停",
+          "sfx": "tape_pause",
+          "hud": null,
+          "artifact": null,
+          "text": "「……不对。00:19.4，左声道。有颗『雨点』撞上锅沿，滚了个半圆，又滑回去了。真正的雨不会拐弯。」"
+        },
+        {
+          "speaker": "右声道",
+          "mood": "极轻人声",
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "「……满，先别敲……」"
+        }
+      ],
+      "choices": [
+        {
+          "label": "【拉下 L 声道推子 + 增益 R 声道 +18dB】",
+          "to": "whisper"
+        },
+        {
+          "label": "摘下耳机开门拎锅",
+          "to": "pan"
+        }
+      ]
+    },
+    {
+      "id": "pan",
+      "clock": "19:52:45",
+      "title": "膝盖上的特大暴雨",
+      "stage": {
+        "weather": "clear",
+        "lamp": "off"
+      },
+      "audio": {
+        "beds": [
+          "tape_hiss"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "隔音门气压锁弹开，小满卡住门缝死盯卷盘机。"
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "陈默要证据，小满冷笑扯掉黑塑料袋，坐转椅把铁炒锅搁膝盖上倒半碗绿豆画圆"
+        },
+        {
+          "speaker": "小满",
+          "mood": null,
+          "sfx": "mung_rain",
+          "hud": null,
+          "artifact": null,
+          "text": "「沙——哗啦啦——」",
+          "stage": {
+            "weather": "drizzle"
+          }
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "（电平波形与磁带几乎重合）"
+        },
+        {
+          "speaker": "小满",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "「半碗陈年绿豆，配白杨里放映队四号炒锅。顺时针是阵雨，颠两下就是瓢泼。满意了？现在把磁带退出来给我。」"
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "陈默盯着锅把烙字「白杨里放映队 · 四号」追问是谁九年前送进档案馆的，小满脸色一沉把锅抱回怀里"
+        },
+        {
+          "speaker": "小满",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "「……不关你的事。反正你不能播。」"
+        }
+      ],
+      "choices": [
+        {
+          "label": "按锅把编号翻值班簿",
+          "to": "logbook"
+        },
+        {
+          "label": "去听磁带核对",
+          "to": "tape"
+        },
+        {
+          "label": "问你外婆人呢",
+          "to": "crew"
+        }
+      ]
+    },
+    {
+      "id": "whisper",
+      "clock": "19:54:10",
+      "title": "+18dB 的真相",
+      "stage": {
+        "weather": "clear",
+        "lamp": "off"
+      },
+      "audio": {
+        "beds": [
+          "tape_hiss",
+          "projector_r"
+        ]
+      },
+      "clue": "right_channel",
+      "beats": [
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": "projector_r",
+          "hud": {
+            "waveform": "inspect",
+            "mix": "right",
+            "gainDb": 18
+          },
+          "artifact": null,
+          "text": "L声道静音变暗，R声道荧光绿高亮；16mm放映机嗒嗒声"
+        },
+        {
+          "speaker": "老太太",
+          "mood": "低声带笑",
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "「小满，盯紧银幕。等那个当妈的把伞扔了，你再敲锅盖打雷，听见没？」"
+        },
+        {
+          "speaker": "六岁小满",
+          "mood": "轻声",
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "「……嗯。」"
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "二十秒后该打雷处死寂，+18dB 底噪里浮出男人压抑抽泣与后排模糊男声"
+        },
+        {
+          "speaker": "后排",
+          "mood": "模糊男声",
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "「……车票买好了，明天一早去深圳。别告诉娃，就说我出差。」"
+        },
+        {
+          "speaker": "陈默",
+          "mood": "猛按暂停",
+          "sfx": "tape_pause",
+          "hud": null,
+          "artifact": null,
+          "text": "「……草。难怪她死活不让播。」"
+        }
+      ],
+      "choices": [
+        {
+          "label": "翻九年前放映队档案簿对人名",
+          "to": "logbook"
+        },
+        {
+          "label": "摘耳机开门直接问为什么没打雷",
+          "to": "crew"
+        }
+      ]
+    },
+    {
+      "id": "logbook",
+      "clock": "19:55:20",
+      "title": "夹在纸缝里的第三张饭票",
+      "stage": {
+        "weather": "clear",
+        "lamp": "off"
+      },
+      "audio": {
+        "beds": [
+          "tape_hiss"
+        ]
+      },
+      "clue": "meal_ticket",
+      "beats": [
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": {
+            "title": "值班簿 + 泛黄夜宵饭票",
+            "lines": [
+              "《归途》第三卷光学声带烧毁",
+              "补饭票三张：雨-周兰、风-宋师傅、雷-小满(六岁，锅盖两只)",
+              "铅笔补注「*小满未敲，坚拒领票，夹存此页」"
+            ]
+          },
+          "text": "《归途》第三卷光学声带烧毁，补饭票三张：雨-周兰、风-宋师傅、雷-小满(六岁，锅盖两只)；铅笔补注「*小满未敲，坚拒领票，夹存此页」。"
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "林导播催剩五分钟、说听众觉得好听就行；陈默摘下半边耳麦"
+        },
+        {
+          "speaker": "陈默",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "「林哥，如果我把一场假雨当真雨播出去，我这五年录的三百盘真雨，就全成了笑话。」"
+        }
+      ],
+      "choices": [
+        {
+          "label": "拿饭票见祖孙俩",
+          "to": "crew"
+        },
+        {
+          "label": "按真实署名重写报幕词",
+          "to": "credits"
+        }
+      ]
+    },
+    {
+      "id": "crew",
+      "clock": "19:56:15",
+      "title": "最小的拟音师",
+      "stage": {
+        "weather": "clear",
+        "lamp": "off"
+      },
+      "audio": {
+        "beds": [
+          "tape_hiss"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "小满别扭扶着戴助听器的外婆周兰进屋。周兰认出磁带乐了，小满急着拉袖子"
+        },
+        {
+          "speaker": "小满",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "「外婆！那是假的！他们播出去全城都会知道咱们拿绿豆糊弄人，还会——」"
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "咬唇停住，从包里摸出贴着一年级姓名贴「许小满」的两只铝锅盖。"
+        },
+        {
+          "speaker": "周兰",
+          "mood": "轻叹",
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "「最后那声雷，这丫头愣是没敲。」"
+        }
+      ],
+      "choices": [
+        {
+          "label": "蹲下来平视小满问那三秒在听什么",
+          "to": "umbrella"
+        },
+        {
+          "label": "改名《露天电影现场拟音》准备开播",
+          "to": "credits"
+        }
+      ]
+    },
+    {
+      "id": "umbrella",
+      "clock": "19:57:30",
+      "title": "伞落下的时候",
+      "stage": {
+        "weather": "clear",
+        "lamp": "off"
+      },
+      "audio": {
+        "beds": [
+          "tape_hiss"
+        ]
+      },
+      "clue": "umbrella_secret",
+      "beats": [
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "小满沉默五秒，声音不再带刺",
+          "holdMs": 5000
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "讲电影里妈妈找到孩子扔伞抱住他，自己举起锅盖却看见旁边卖西瓜大伯拿烂毛巾偷抹眼泪，后排还有人说天一亮就要走。"
+        },
+        {
+          "speaker": "小满",
+          "mood": "声音不再带刺",
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "「我就想，锅盖一响，大家都得吓一跳，电影就结束了，明天就来了。……让他们再哭三秒钟吧。」"
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "陈默动摇，觉得五年原声洁癖在这三秒前有点可笑。"
+        }
+      ],
+      "choices": [
+        {
+          "label": "帮她原封不动留住这三秒",
+          "to": "credits"
+        },
+        {
+          "label": "九年过去了，今晚要不要把雷补上",
+          "to": "rehearsal"
+        },
+        {
+          "label": "八点整由小满自己当主播",
+          "to": "city"
+        }
+      ]
+    },
+    {
+      "id": "credits",
+      "clock": "19:58:20",
+      "title": "铅笔写的第三行",
+      "stage": {
+        "weather": "clear",
+        "lamp": "off"
+      },
+      "audio": {
+        "beds": [
+          "tape_hiss"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": {
+            "title": "报幕手稿",
+            "lines": [
+              "雨周兰/风宋师傅/雷许小满"
+            ]
+          },
+          "text": "小满拿橡皮要擦掉自己名字，周兰按住她手背"
+        },
+        {
+          "speaker": "周兰",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "「傻丫头，戏台上的停顿，也是戏呀。」"
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "导播在玻璃外比二。"
+        }
+      ],
+      "choices": [
+        {
+          "label": "按住橡皮播原带",
+          "to": "silence"
+        },
+        {
+          "label": "架起话筒现场排练",
+          "to": "rehearsal"
+        },
+        {
+          "label": "让小满当主播",
+          "to": "city"
+        },
+        {
+          "label": "并排推上一号原带与二号现场推子",
+          "to": "switch",
+          "requiresClues": [
+            "right_channel",
+            "meal_ticket",
+            "umbrella_secret"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rehearsal",
+      "clock": "19:59:10",
+      "title": "无声排练",
+      "stage": {
+        "weather": "clear",
+        "lamp": "off"
+      },
+      "audio": {
+        "beds": [
+          "tape_hiss"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "小满举锅盖让陈默借导播旧花伞演妈妈，"
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": "mung_rain",
+          "hud": null,
+          "artifact": null,
+          "text": "周兰转绿豆暴雨倾盆。",
+          "stage": {
+            "weather": "storm"
+          }
+        }
+      ],
+      "choices": [
+        {
+          "label": "撑开伞就点头",
+          "to": "early"
+        },
+        {
+          "label": "扔下伞蹲下再点头",
+          "to": "thunder"
+        }
+      ]
+    },
+    {
+      "id": "early",
+      "clock": "19:59:40",
+      "title": "还早呢",
+      "stage": {
+        "weather": "clear",
+        "lamp": "off"
+      },
+      "audio": {
+        "beds": [
+          "tape_hiss"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "小满",
+          "mood": "翻白眼",
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "「还早呢！撑伞的时候她还以为孩子丢了呢。得见着人了，连伞都顾不上拿了，才轮到我打雷！」"
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "导播推门嘶吼最后二十秒。"
+        }
+      ],
+      "choices": [
+        {
+          "label": "演，等伞落地",
+          "to": "thunder"
+        },
+        {
+          "label": "不演了，让小满坐话筒前",
+          "to": "city"
+        }
+      ]
+    },
+    {
+      "id": "switch",
+      "clock": "19:59:52",
+      "title": "推子之前",
+      "stage": {
+        "weather": "clear",
+        "lamp": "off"
+      },
+      "audio": {
+        "beds": [
+          "tape_hiss"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "陈默把第三张饭票压在调音台角"
+        },
+        {
+          "speaker": "陈默",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "「只要听见的人动了心，绿豆炒出来的也是真雨。」"
+        },
+        {
+          "speaker": "小满",
+          "mood": "眼圈微红嘴硬",
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "「你这主持人怎么废话这么多。十秒了，推不推？」"
+        }
+      ],
+      "choices": [
+        {
+          "label": "先推一号原带，三秒留白掌声起时推二号话筒",
+          "to": "archive"
+        },
+        {
+          "label": "只推一号原带",
+          "to": "silence"
+        }
+      ]
+    },
+    {
+      "id": "silence",
+      "clock": "20:00:00",
+      "title": "留白三秒",
+      "stage": {
+        "weather": "clear",
+        "lamp": "off"
+      },
+      "audio": {
+        "beds": [
+          "tape_hiss"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": {
+            "onAir": true
+          },
+          "artifact": null,
+          "text": "三秒安静",
+          "holdMs": 3000
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": "line_ring",
+          "hud": null,
+          "artifact": null,
+          "text": "后热线响起，中年男人发颤请求重放"
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": {
+            "gainDb": 6
+          },
+          "artifact": null,
+          "text": "推高监听 6dB，听见掌声前女人笑着喊"
+        },
+        {
+          "speaker": "女人",
+          "mood": "笑着喊",
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "「卖瓜的，你毛巾借我用用。」"
+        }
+      ],
+      "choices": []
+    },
+    {
+      "id": "thunder",
+      "clock": "20:00:00",
+      "title": "迟到九年的雷",
+      "stage": {
+        "weather": "clear",
+        "lamp": "off"
+      },
+      "audio": {
+        "beds": []
+      },
+      "beats": [
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": {
+            "onAir": true
+          },
+          "artifact": null,
+          "text": "扔伞蹲下点头"
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": "pot_thunder",
+          "hud": {
+            "meter": "peak"
+          },
+          "artifact": null,
+          "text": "哐啷一声雷电平爆红，对面六层居民楼声控灯从一楼啪啪亮到楼顶！",
+          "stage": {
+            "weather": "storm",
+            "lamp": "rise"
+          }
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "小满笑坐地毯，周兰对未关话筒喊"
+        },
+        {
+          "speaker": "周兰",
+          "mood": "对未关话筒喊",
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "「下班！走，外婆请你吃夜宵！」"
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "林导播爆粗后大笑。"
+        }
+      ],
+      "choices": []
+    },
+    {
+      "id": "city",
+      "clock": "20:00:00",
+      "title": "阵雨，范围扩大",
+      "stage": {
+        "weather": "clear",
+        "lamp": "off"
+      },
+      "audio": {
+        "beds": []
+      },
+      "beats": [
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": {
+            "onAir": true
+          },
+          "artifact": null,
+          "text": "小满对着话筒请全城用绿豆米粒塑料袋帮忙下一分钟雨"
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": "city_rain",
+          "hud": null,
+          "artifact": null,
+          "text": "楼上搪瓷盆、对街塑料袋响成一片",
+          "stage": {
+            "weather": "drizzle",
+            "lamp": "amber"
+          }
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": {
+            "title": "录制地点",
+            "lines": [
+              "全城"
+            ]
+          },
+          "text": "次日档案「录制地点」填下「全城」。"
+        }
+      ],
+      "choices": []
+    },
+    {
+      "id": "archive",
+      "clock": "20:00:00",
+      "title": "编号 000：晴夜的雨",
+      "stage": {
+        "weather": "clear",
+        "lamp": "off"
+      },
+      "audio": {
+        "beds": [
+          "tape_hiss",
+          "mung_rain"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": {
+            "onAir": true
+          },
+          "artifact": null,
+          "text": "先播原带三秒留白",
+          "holdMs": 3000
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": "archive_mix",
+          "hud": null,
+          "artifact": null,
+          "text": "掌声起时推二号话筒"
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": "pot_thunder",
+          "hud": {
+            "meter": "peak"
+          },
+          "artifact": null,
+          "text": "哐啷一声雷接在掌声后，声控灯亮成银河",
+          "stage": {
+            "weather": "storm",
+            "lamp": "galaxy"
+          }
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": {
+            "title": "ARC-0000 · 晴夜的雨",
+            "lines": [
+              "拟音：周兰、宋师傅、许小满 · 听众：全城"
+            ]
+          },
+          "text": "递还饭票，新磁带编号 ARC-0000 · 晴夜的雨（拟音：周兰、宋师傅、许小满 · 听众：全城）。"
+        }
+      ],
+      "choices": []
+    }
+  ]
+}
