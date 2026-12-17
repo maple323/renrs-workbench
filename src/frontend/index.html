@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
   <link rel="icon" href="./icon.png">
   <title>Ren’Rs · 视觉小说工作台</title>
@@ -112,33 +112,49 @@
         <circle cx="275" cy="339" r="3" fill="#ffe597"/>
       </svg>
       <div class="pages">
-        <p class="eyebrow">内置互动短篇</p>
-        <h2 id="story-title" tabindex="-1">灯塔来信</h2>
+        <p class="eyebrow" id="story-source">内置互动短篇</p>
+        <h2 id="story-title" tabindex="-1" aria-describedby="story-text">灯塔来信</h2>
         <p id="story-text">天快亮了。雾还没散，远处的灯塔忽明忽暗。</p>
-        <div id="story-actions" class="actions">
+        <div id="story-actions" class="actions" role="group" aria-label="剧情选择">
           <button type="button" id="start-story">开始短篇
             <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
               <path d="M2 10h15m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           </button>
         </div>
+        <div class="reading-footer">
+          <div id="story-controls" class="actions" role="group" aria-label="阅读导航" hidden></div>
+          <p id="story-status" class="status" role="status" aria-live="polite"></p>
+        </div>
       </div>
     </section>
 
-    <section class="package" aria-labelledby="package-title">
-      <div>
-        <h2 id="package-title">加载游戏包</h2>
-        <p id="package-help">先将编译好的 <code>.rrs</code> 文件放入游戏包目录。<br>这里只加载游戏包，暂不播放外部剧情。</p>
-      </div>
-      <form id="package-form">
-        <label for="package-name">文件名</label>
+    <noscript>请启用 JavaScript 后重新打开工作台，才能阅读剧本和检查游戏包。</noscript>
+    <div class="tools">
+      <section aria-labelledby="local-title">
+        <h2 id="local-title">试玩本地剧本</h2>
+        <p id="story-file-help">剧本仅在本机读取，最大 1 MiB。<br>可以先下载示例，修改后再打开。</p>
         <div class="actions">
-          <input id="package-name" name="filename" placeholder="main.rrs" aria-describedby="package-help" maxlength="200" required spellcheck="false" autocapitalize="none" autocomplete="off">
-          <button id="load-package" type="submit">加载</button>
+          <label class="file-picker" for="story-file">
+            选择 JSON 剧本
+            <input type="file" id="story-file" accept=".json,application/json" aria-describedby="story-file-help story-file-status">
+          </label>
+          <button id="download-story" type="button">下载示例剧本</button>
         </div>
-        <p id="package-status" role="status" aria-live="polite"></p>
-      </form>
-    </section>
+        <p id="story-file-status" class="status" role="status" aria-live="polite"></p>
+      </section>
+      <section class="package" aria-labelledby="package-title">
+        <h2 id="package-title">检查游戏包</h2>
+        <p id="package-help">将 <code>.rrs</code> 放入应用数据目录下的 <code>files</code> 文件夹。<br>输入<label for="package-name">文件名</label>检查包内资源，不播放剧情。</p>
+        <form id="package-form">
+          <div class="actions">
+            <input id="package-name" name="filename" aria-label="游戏包文件名" placeholder="main.rrs" aria-describedby="package-help package-status" maxlength="255" required spellcheck="false" autocapitalize="none" autocomplete="off">
+            <button id="load-package" type="submit">检查</button>
+          </div>
+          <p id="package-status" class="status" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+    </div>
   </main>
 </body>
 </html>
