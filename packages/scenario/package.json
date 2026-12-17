@@ -1,0 +1,14 @@
+{
+  "name": "@rain/scenario",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/schema.ts",
+    "./choices": "./src/choices.ts"
+  },
+  "dependencies": {
+    "zod": "^4.1.13"
+  }
+}

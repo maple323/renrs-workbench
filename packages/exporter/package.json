@@ -1,0 +1,6 @@
+{
+  "name": "@rain/exporter",
+  "private": true,
+  "type": "module",
+  "dependencies": { "parse5": "^8" }
+}

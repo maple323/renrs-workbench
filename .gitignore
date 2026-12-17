@@ -1,28 +1,6 @@
-# Rust
-target/
-
-# cargo-mobile2
-.cargo/*
-!.cargo/config.toml
-
-# macOS
+node_modules/
+dist/
+playwright-report/
+test-results/
 .DS_Store
-
-# self add
-.idea
-
-# other add
-icon.ico
-icon.png
-
-# my
-/src/lib[0-9].rs
-**/*.bak
-
-*.log
-.openidea
-*.rrs
-
-# Local Python test caches
-__pycache__/
-*.py[cod]
+*.local

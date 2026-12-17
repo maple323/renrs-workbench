@@ -1,0 +1,87 @@
+import { Foley, FoleyGraph, type Mix, type SceneAudio } from '../src/index';
+import { synthesize } from '../src/synthesis';
+
+function ensure(condition: boolean, description: string) {
+  if (!condition) throw new Error(description);
+}
+
+function rms(buffer: AudioBuffer, channel: number, start: number, end: number) {
+  const data = buffer.getChannelData(channel);
+  const first = Math.floor(buffer.sampleRate * start);
+  const last = Math.floor(buffer.sampleRate * end);
+  let sum = 0;
+  for (let i = first; i < last; i++) sum += data[i]! ** 2;
+  return Math.sqrt(sum / (last - first));
+}
+
+async function render(scene: SceneAudio, mix: Mix, seconds: number, interrupt?: { at: number; scene: SceneAudio }) {
+  const rate = 16000;
+  const context = new OfflineAudioContext(2, seconds * rate, rate);
+  const graph = new FoleyGraph(context);
+  graph.setMix(mix);
+  graph.setScene(scene);
+  const changed = interrupt && context.suspend(interrupt.at).then(async () => {
+    graph.setScene(interrupt.scene);
+    await context.resume();
+  });
+  const buffer = await context.startRendering();
+  if (changed) await changed;
+  graph.dispose();
+  return buffer;
+}
+
+export async function verifyFoley(): Promise<string[]> {
+  const passed: string[] = [];
+  const tape = { beds: ['tape_hiss'] } as const;
+  const archive = { beds: ['tape_hiss', 'mung_rain'], cue: 'archive_mix' } as const;
+
+  const dormant = new Foley();
+  const a = new Float32Array(256).fill(1);
+  const b = new Float32Array(256).fill(1);
+  dormant.readWaveforms(a, b);
+  ensure(a.every((n) => n === 0) && b.every((n) => n === 0), 'lazy Foley must return flat meters without opening a device');
+  await dormant.dispose();
+  passed.push('lazy startup and silent meters');
+
+  const projector = await render({ beds: ['projector_r'] }, 'stereo', 1);
+  ensure(rms(projector, 0, 0, 1) === 0, 'projector must emit no samples on left');
+  ensure(rms(projector, 1, 0.15, 0.95) > 0.002, 'projector must emit mechanical pulses on right');
+  passed.push('right-only projector output');
+
+  const mutedLeft = await render({ beds: ['projector_r'] }, 'left', 1);
+  ensure(rms(mutedLeft, 1, 0.10, 1) === 0, 'left isolation must disconnect audible projector output');
+  const soloRight = await render({ beds: ['projector_r'] }, 'right', 1);
+  ensure(rms(soloRight, 1, 0.15, 0.95) > rms(projector, 1, 0.15, 0.95) * 1.4, 'right solo should lift the recording detail');
+  const stereoTape = await render(tape, 'right', 1);
+  ensure(rms(stereoTape, 0, 0.10, 1) === 0 && rms(stereoTape, 1, 0.10, 1) > 0.008, 'right isolation must meter only right channel');
+  passed.push('both solo switches and projector presence lift');
+
+  const archiveOut = await render(archive, 'stereo', 5);
+  for (const channel of [0, 1]) {
+    ensure(rms(archiveOut, channel, 0, 3) === 0, 'the archive requires three seconds of sample-exact silence');
+    ensure(rms(archiveOut, channel, 3.02, 3.28) > 0.001, 'claps must precede the return of the room tone');
+    ensure(rms(archiveOut, channel, 4.2, 4.9) > 0.018, 'archive ambient faders must come back after the claps');
+  }
+  passed.push('archive silence, applause and ambience ordering');
+
+  const navigated = await render(archive, 'stereo', 5, { at: 1, scene: { beds: [] } });
+  ensure(rms(navigated, 1, 0, 5) === 0, 'leaving archive early must cancel pending clap and ambience');
+  const dryThunder = await render({ beds: [], cue: 'pot_thunder' }, 'stereo', 4);
+  ensure(rms(dryThunder, 0, 0.02, 0.2) > 0.05 && rms(dryThunder, 1, 3, 4) === 0, 'thunder must decay and end');
+  passed.push('cue cancellation and thunder decay');
+
+  for (const sampleRate of [16000, 44100, 48000, 96000]) {
+    const context = new OfflineAudioContext(2, sampleRate, sampleRate);
+    for (const name of ['tape_hiss', 'mung_rain', 'projector_r', 'pot_thunder', 'archive_claps'] as const) {
+      const samples = synthesize(context, name).getChannelData(0);
+      let level = 0;
+      for (const sample of samples) {
+        ensure(Number.isFinite(sample) && Math.abs(sample) <= 1, name + ' must remain finite and normalized');
+        level += sample ** 2;
+      }
+      ensure(Math.sqrt(level / samples.length) > 0.007, name + ' buffer must be audible');
+    }
+  }
+  passed.push('five finite and audible synthesized buffers at four device sample rates');
+  return passed;
+}
