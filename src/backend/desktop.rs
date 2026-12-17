@@ -1,10 +1,9 @@
 use super::*;
 use crate::steamworks::steamworks::unlock_achievement;
-use std::{
-    collections::HashMap,
-    sync::{Arc, Mutex, atomic::AtomicBool},
-    time::Duration,
-};
+use std::time::Duration;
+#[path = "stream_tasks.rs"]
+mod stream_tasks;
+use stream_tasks::Streams;
 use tao::{
     event::{Event, StartCause, WindowEvent},
     event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy, EventLoopWindowTarget},
@@ -87,11 +86,7 @@ pub fn run() {
 }
 
 // 使用 IPC 进行通信。
-fn handle_ipc(
-    event_proxy: EventLoopProxy<UserEvent>,
-    tasks: Arc<Mutex<HashMap<u64, Arc<AtomicBool>>>>,
-    msg: &str,
-) {
+fn handle_ipc(event_proxy: EventLoopProxy<UserEvent>, tasks: Streams, msg: &str) {
     use serde_json::Value;
     let msg: Value = serde_json::from_str(msg).unwrap_or(Value::Null);
     if msg.get("__ipc") != Some(&Value::Bool(true)) {
@@ -101,11 +96,7 @@ fn handle_ipc(
     let kind = msg["kind"].as_str().unwrap_or("fetch_all");
     match kind {
         // 取消流式路由
-        "cancel" => {
-            if let Some(flag) = tasks.lock().unwrap().remove(&id) {
-                flag.store(true, std::sync::atomic::Ordering::Relaxed);
-            }
-        }
+        "cancel" => tasks.cancel(id),
         // 普通 fetch 路由
         "fetch-all" => {
             let method = msg["method"].as_str().unwrap_or("GET").to_string();
@@ -154,7 +145,10 @@ fn handle_ipc(
                 "/api/init_backend" => {
                     let headers = serde_json::json!({"Content-Type": "application/json"});
                     let (status, result) = if method != "POST" {
-                        (405, serde_json::json!({"error": "请使用 POST 检查游戏包。"}))
+                        (
+                            405,
+                            serde_json::json!({"error": "请使用 POST 检查游戏包。"}),
+                        )
                     } else {
                         match package::Inspection::begin(body) {
                             Err(reply) => reply,
@@ -189,8 +183,7 @@ fn handle_ipc(
                     format!("ipc: no route for {}", path),
                 ),
             };
-            let cancelled = Arc::new(AtomicBool::new(false));
-            tasks.lock().unwrap().insert(id, cancelled.clone());
+            // A one-shot response never needs a cancellation handle.
             // 将返回值往回推
             let payload = serde_json::json!({
                 "id": id,
@@ -240,29 +233,29 @@ fn handle_ipc(
                         Box::new(std::iter::once(format!("ipc: no route for {}", path))),
                     ),
                 };
-            let cancelled = Arc::new(AtomicBool::new(false));
-            tasks.lock().unwrap().insert(id, cancelled.clone());
+            let task = tasks.start(id);
             let proxy = event_proxy.clone();
-            let tasks = tasks.clone();
-            std::thread::spawn(move || {
+            let worker = std::thread::Builder::new().spawn(move || {
                 let send = |payload: String| {
                     proxy
                         .send_event(UserEvent::IpcResponse { payload: payload })
                         .is_ok()
                 };
-                if !send(
-                    serde_json::json!({
-                        "id": id,
-                        "kind": "fetch-stream-respond",
-                        "headers": headers,
-                        "status": status
-                    })
-                    .to_string(),
-                ) {
+                if task.cancelled()
+                    || !send(
+                        serde_json::json!({
+                            "id": id,
+                            "kind": "fetch-stream-respond",
+                            "headers": headers,
+                            "status": status
+                        })
+                        .to_string(),
+                    )
+                {
                     return;
                 }
                 for frame in frames {
-                    if cancelled.load(std::sync::atomic::Ordering::Relaxed) {
+                    if task.cancelled() {
                         return;
                     }
                     if !send(
@@ -273,20 +266,23 @@ fn handle_ipc(
                         })
                         .to_string(),
                     ) {
-                        break;
+                        return;
                     }
                 }
-                if !send(
-                    serde_json::json!({
-                        "id": id,
-                        "kind": "fetch-stream-end",
-                    })
-                    .to_string(),
-                ) {
-                    return;
+                if !task.cancelled() {
+                    send(serde_json::json!({"id": id, "kind": "fetch-stream-end"}).to_string());
                 }
-                tasks.lock().unwrap().remove(&id);
             });
+            if worker.is_err() {
+                for reply in [
+                    serde_json::json!({"id": id, "kind": "fetch-stream-respond", "status": 503}),
+                    serde_json::json!({"id": id, "kind": "fetch-stream-end"}),
+                ] {
+                    let _ = event_proxy.send_event(UserEvent::IpcResponse {
+                        payload: reply.to_string(),
+                    });
+                }
+            }
         }
         _ => {}
     }
@@ -317,7 +313,7 @@ fn build_webview(
     window: &Window,
     event_proxy: EventLoopProxy<UserEvent>,
 ) -> Result<WebView, Box<dyn std::error::Error>> {
-    let tasks: Arc<Mutex<HashMap<u64, Arc<AtomicBool>>>> = Arc::default();
+    let tasks = Streams::default();
     let builder = WebViewBuilder::new()
         .with_background_color((0, 0, 0, 255))
         .with_url("renrs://localhost/")

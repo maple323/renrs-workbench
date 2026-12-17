@@ -3,7 +3,7 @@
 	window.__RENRS_BRIDGE__ = true;
 	const DESKTOP_BACKEND_MARK = Symbol.for("renrs.desktopBackendMark");
 	const nativeFetch = window.fetch ? window.fetch.bind(window) : null;
-	let pending = new Map();
+	const pending = new Map();
 	let seq = 0;
 
 	function getIpc() {
@@ -18,40 +18,47 @@
 	}
 
 	window.__resolveFetch = function (payload) {
-		const id = payload.id;
-		const kind = payload.kind;
-		if (kind.endsWith("all")) {
-			const p = pending.get(id);
-			if (!p) return;
-			pending.delete(id);
-			const body = payload.body == null ? "" : payload.body;
-			p.resolve(
-				new Response(body, {
-					status: payload.status || 200,
-					headers: payload.headers || {},
-				}),
-			);
-		} else if (kind.endsWith("stream-respond")) {
-			const s = pending.get(id);
-			if (s)
-				s.resolve(
-					new Response(s.stream, {
-						status: payload.status || 200,
-						headers: payload.headers,
-					}),
-				);
-		} else if (kind.endsWith("stream-chunk")) {
-			const s = pending.get(id);
-			console.log(payload.lit);
-			if (s) s.controller.enqueue(new TextEncoder().encode(payload.lit));
-		} else if (kind.endsWith("stream-end")) {
-			const s = pending.get(id);
-			if (s) {
-				s.controller.close();
-				pending.delete(id);
+		const p = pending.get(payload.id);
+		if (!p) return; // An abort, timeout or cancel may race with the last frames.
+		try {
+			switch (payload.kind) {
+				case "fetch-all":
+					if (p.stream) return;
+					p.resolve(new Response(payload.body ?? null, {
+						status: payload.status ?? 200,
+						headers: payload.headers ?? {},
+					}));
+					p.finish();
+					break;
+				case "fetch-stream-respond":
+					if (!p.stream || p.responded) return;
+					p.responded = true;
+					p.resolve(new Response(p.stream, {
+						status: payload.status ?? 200,
+						headers: payload.headers ?? {},
+					}));
+					break;
+				case "fetch-stream-chunk":
+					p.controller?.enqueue(new TextEncoder().encode(payload.lit));
+					break;
+				case "fetch-stream-end":
+					if (!p.stream) return;
+					if (!p.responded) throw new Error("renrs bridge: stream ended before response");
+					p.controller.close();
+					p.finish();
+					break;
 			}
+		} catch (error) {
+			p.fail(error);
 		}
 	};
+	// Stop native streams when a document is replaced, even if nobody read them.
+	window.addEventListener?.("pagehide", () => {
+		for (const p of pending.values()) {
+			p.fail(new DOMException("Document was closed.", "AbortError"));
+		}
+	});
+
 	// 格式化输出 Body
 	function serializeBody(b) {
 		if (b == undefined || b == null) return null;
@@ -119,99 +126,66 @@
 		).toUpperCase();
 		let body = serializeBody(init ? init.body : undefined);
 		let headers = normalizeHeaders(init && init.headers);
-		let id = ++seq;
+		const id = ++seq;
+		const streaming = init?.[DESKTOP_BACKEND_MARK]?.kind === "fetch-stream";
+		const signal = init?.signal ?? (typeof Request !== "undefined" && input instanceof Request ? input.signal : null);
+		const abortError = () => signal?.reason ?? new DOMException("Operation was aborted.", "AbortError");
+		if (signal?.aborted) throw abortError();
 
-		let kind = init?.[DESKTOP_BACKEND_MARK]?.kind ?? "fetch-all";
-		if (kind === "fetch-all") {
-			return new Promise(function (resolve, reject) {
-				pending.set(id, { resolve: resolve });
-				ipc.postMessage(
-					JSON.stringify({
-						__ipc: true,
-						id: id,
-						kind: "fetch-all",
-						method: method,
-						path: pathname,
-						query: u.search || "",
-						headers: headers,
-						body: body,
-					}),
-				);
-				// 兜底：Rust 忘了回推时别让 await 永久挂死，普通的 30 秒结束
-				setTimeout(function () {
-					if (pending.has(id)) {
-						pending.delete(id);
-						reject(
-							new Error(
-								"renrs bridge: ipc timeout for " + u.pathname,
-							),
-						);
-					}
-				}, 30000);
-			});
-		} else {
-			// 可取消的流
-			let controller;
-			const stream = new ReadableStream({
-				start(c) {
-					controller = c;
-				},
-				cancel() {
-					ipc.postMessage(JSON.stringify({ id, kind: "cancel" }));
-					pending.delete(id);
-				},
-			});
-			if (init.signal) {
-				if (init.signal.aborted)
-					throw new DOMException(
-						"Operation was aborted.",
-						"AbortError",
-					);
-				init.signal.addEventListener(
-					"abort",
-					() => {
-						controller.error(
-							new DOMException(
-								"Operation was aborted.",
-								"AbortError",
-							),
-						);
-						ipc.postMessage(JSON.stringify({ id, kind: "cancel" }));
-						pending.delete(id);
-					},
-					{ once: true },
-				);
+		return new Promise((resolve, reject) => {
+			let timer;
+			const p = { resolve, finish, fail };
+			function finish() {
+				if (!pending.delete(id)) return false;
+				clearTimeout(timer);
+				signal?.removeEventListener("abort", abort);
+				return true;
 			}
-			return new Promise((resolve, reject) => {
-				pending.set(id, {
-					stream: stream,
-					controller: controller,
-					resolve: resolve,
-				});
-				ipc.postMessage(
-					JSON.stringify({
-						__ipc: true,
-						id: id,
-						kind: "fetch-stream",
-						path: pathname,
-						query: u.search || "",
-						method: method,
-						headers: headers,
-						body: body,
-					}),
-				);
-				// 兜底：流式的 5 分钟结束
-				setTimeout(function () {
-					if (pending.has(id)) {
-						pending.delete(id);
-						reject(
-							new Error(
-								"renrs bridge: ipc timeout for " + u.pathname,
-							),
-						);
+			function cancel() {
+				if (streaming) {
+					// Rust only dispatches messages carrying the IPC envelope.
+					try {
+						ipc.postMessage(JSON.stringify({ __ipc: true, id, kind: "cancel" }));
+					} catch {
+						// The local request is already released if the WebView disconnected.
 					}
-				}, 300000);
-			});
-		}
+				}
+			}
+			function fail(error) {
+				if (!finish()) return;
+				// Before headers, reject fetch. After headers, wake the body reader.
+				reject(error);
+				p.controller?.error(error);
+				cancel();
+			}
+			function abort() {
+				fail(abortError());
+			}
+			if (streaming) {
+				p.stream = new ReadableStream({
+					start(controller) { p.controller = controller; },
+					cancel() { if (finish()) cancel(); },
+				});
+			}
+			pending.set(id, p);
+			try {
+				signal?.addEventListener("abort", abort, { once: true });
+				timer = setTimeout(() => {
+					fail(new Error("renrs bridge: ipc timeout for " + u.pathname));
+				}, streaming ? 300000 : 30000);
+				ipc.postMessage(JSON.stringify({
+					__ipc: true,
+					id,
+					kind: streaming ? "fetch-stream" : "fetch-all",
+					method,
+					path: pathname,
+					query: u.search || "",
+					headers,
+					body,
+				}));
+			} catch (error) {
+				if (finish()) reject(error);
+			}
+		});
 	};
 })();
