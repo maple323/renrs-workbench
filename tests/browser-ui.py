@@ -99,6 +99,24 @@ def exercise(page):
         expect(page.locator("#package-status")).to_contain_text("找不到")
         expect(filename).to_be_editable()
 
+    # Pause a failing check to exercise both focus restoration and a deliberate
+    # focus move while the native submit button is disabled.
+    pending = []
+    submit = page.locator("#load-package")
+    download = page.locator("#download-story")
+    pattern = "**/api/init_backend"
+    page.route(pattern, lambda route: pending.append(route))
+    for move_focus in (False, True):
+        submit.press("Enter")
+        expect(submit).to_be_disabled()
+        expect(page.locator("#package-status")).to_have_text("正在检查…")
+        if move_focus:
+            download.focus()
+        pending.pop().fulfill(status=400, json={"error": "找不到游戏包"})
+        expect(page.locator("#package-status")).to_have_text("找不到游戏包")
+        expect(download if move_focus else submit).to_be_focused()
+    page.unroute(pattern)
+
     # Use a real file-input change, an unbroken title/choice, newlines and
     # literal markup. A failed second import must preserve the opened story.
     long_word = "x" * 120
@@ -120,9 +138,29 @@ def exercise(page):
     expect(page.locator(".coast")).to_be_hidden()
     expect(page.locator("#story-text b")).to_have_count(0)
     expect(page.locator("#story-text")).to_have_css("white-space", "pre-line")
+    picker.focus()
     picker.set_input_files({**upload, "buffer": b"{"})
     expect(picker).to_have_attribute("aria-invalid", "true")
+    expect(picker).to_be_focused()
     expect(title).to_have_text(long_word)
+
+    # A successful read updates the story, but must not take focus back from
+    # a different control the user reached while file reading was pending.
+    page.evaluate("""() => {
+        const read = File.prototype.arrayBuffer;
+        File.prototype.arrayBuffer = function () {
+            File.prototype.arrayBuffer = read;
+            return new Promise(resolve => {
+                window.completeRead = () => { resolve(read.call(this)); };
+            });
+        };
+    }""")
+    picker.set_input_files({**upload, "buffer": json.dumps(story).encode()})
+    expect(picker).to_be_disabled()
+    download.focus()
+    page.evaluate("window.completeRead()")
+    expect(page.locator("#story-file-status")).to_contain_text("已打开")
+    expect(download).to_be_focused()
     for width, height in [(1280, 720), (768, 1024), (844, 390), (390, 844), (320, 568)]:
         page.set_viewport_size({"width": width, "height": height})
         check_layout(page)

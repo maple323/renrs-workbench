@@ -137,7 +137,7 @@ function setupReader() {
     if (focus) title.focus();
   }
 
-  function play(story, key, trail) {
+  function play(story, key, trail, focus = true) {
     const page = story.pages[trail[trail.length - 1]];
     const builtin = story === demo;
     const ending = !page.choices.length;
@@ -164,7 +164,7 @@ function setupReader() {
     status.textContent = save(key, trail)
       ? '进度已保存在本机。'
       : '无法保存进度。可继续阅读，但切换或关闭后会丢失本次进度。';
-    title.focus();
+    if (focus) title.focus();
   }
 
   start.addEventListener('click', () => play(demo, demoKey, [demo.start]));
@@ -173,19 +173,23 @@ function setupReader() {
   fileInput.addEventListener('change', async () => {
     const file = fileInput.files[0];
     if (!file || fileInput.disabled) return;
+    const restoreFocus = document.activeElement === fileInput;
     fileInput.value = ''; // Allow reopening the same file, including after editing it.
     fileInput.disabled = true;
     fileInput.removeAttribute('aria-invalid');
     fileStatus.textContent = '正在读取…';
     try {
       const { story, key } = await readStoryFile(file);
-      play(story, key, resume(story, key));
+      const focus = document.activeElement === fileInput || document.activeElement === document.body;
+      play(story, key, resume(story, key), focus);
       fileStatus.textContent = `已打开「${story.title}」。`;
     } catch (error) {
       fileStatus.textContent = error.message;
       fileInput.setAttribute('aria-invalid', 'true');
     } finally {
       fileInput.disabled = false;
+      // Disabling a focused native input can move focus to the body.
+      if (restoreFocus && document.activeElement === document.body) fileInput.focus();
     }
   });
 
@@ -244,6 +248,7 @@ function setupInspector() {
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 30000);
+    const restoreFocus = document.activeElement === submit;
     submit.disabled = input.readOnly = true;
     status.textContent = '正在检查…';
     try {
@@ -255,6 +260,7 @@ function setupInspector() {
     } finally {
       clearTimeout(timer);
       submit.disabled = input.readOnly = false;
+      if (restoreFocus && document.activeElement === document.body) submit.focus();
     }
   });
 }
