@@ -16,5 +16,7 @@ app/src/main/kotlin/**/*
 
 keystore.properties
 
-# self ignore!!
-renrs-android-keystore.jks
+*.jks
+*.keystore
+*.p12
+*.pfx

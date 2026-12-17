@@ -1,4 +1,3 @@
-import java.io.FileInputStream
 import java.util.Properties
 
 plugins {
@@ -25,17 +24,20 @@ android {
         val ndkHome = System.getenv("NDK_HOME")
         jniLibs.srcDir("${ndkHome}/sources/third_party/vulkan/src/build-android/jniLibs")
     }
-    signingConfigs {
-        create("release") {
-            val keystorePropertiesFile = rootProject.file("keystore.properties")
-            val keystoreProperties = Properties()
-            if (keystorePropertiesFile.exists()) {
-                keystoreProperties.load(FileInputStream(keystorePropertiesFile))
-            }
-            keyAlias = keystoreProperties["keyAlias"] as String?
-            keyPassword = keystoreProperties["keyPassword"] as String?
-            storePassword = keystoreProperties["storePassword"] as String?
-            storeFile = keystoreProperties["storeFile"]?.let { file(it) }
+    // CI produces an unsigned release. Only an explicit local config opts into signing.
+    val keystore = rootProject.file("keystore.properties")
+    if (keystore.isFile) {
+        val credentials = Properties().apply {
+            keystore.inputStream().use { load(it) }
+        }
+        fun required(name: String): String = credentials.getProperty(name)
+            ?.takeIf { it.isNotBlank() }
+            ?: error("Missing $name in keystore.properties")
+        signingConfigs.create("release") {
+            keyAlias = required("keyAlias")
+            keyPassword = required("keyPassword")
+            storePassword = required("storePassword")
+            storeFile = rootProject.file(required("storeFile"))
         }
     }
     buildTypes {
@@ -51,7 +53,7 @@ android {
             }
         }
         getByName("release") {
-            signingConfig = signingConfigs.getByName("release")
+            if (keystore.isFile) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             optimization {
                 enable = true
