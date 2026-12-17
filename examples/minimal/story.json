@@ -1,0 +1,32 @@
+{
+  "id": "one-page",
+  "title": "归档",
+  "meta": { "description": "一份只需盖一枚章的档案。", "clueLabels": { "seal": "印鉴" } },
+  "theme": "ink-bamboo",
+  "start": "desk",
+  "clues": ["seal"],
+  "endings": ["done"],
+  "nodes": [
+    {
+      "id": "desk",
+      "title": "案头",
+      "clock": "06:00:00",
+      "stage": { "weather": "clear", "lamp": "amber" },
+      "audio": { "beds": ["bamboo_wind"] },
+      "beats": [
+        { "speaker": "书记", "mood": null, "sfx": "paper_flip", "hud": null, "artifact": null, "text": "这里少一枚印。"},
+        { "speaker": "书记", "mood": null, "sfx": "wood_clapper", "hud": null, "artifact": { "title": "案卷", "lines": ["印鉴无误。"] }, "text": "印在纸背。", "clue": "seal"}
+      ],
+      "choices": [{ "label": "入卷", "to": "done", "requiresClues": ["seal"] }]
+    },
+    {
+      "id": "done",
+      "title": "结案",
+      "clock": "06:01:00",
+      "stage": { "weather": "clear", "lamp": "off" },
+      "audio": { "beds": [] },
+      "beats": [{ "speaker": null, "mood": null, "sfx": null, "hud": null, "artifact": null, "text": "印泥慢慢干了。" }],
+      "choices": []
+    }
+  ]
+}

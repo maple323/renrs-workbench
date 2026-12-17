@@ -1,5 +1,6 @@
-import { Foley, FoleyGraph, type Mix, type SceneAudio } from '../src/index';
-import { synthesize } from '../src/synthesis';
+import { Foley, FoleyGraph, HEARTBEATS, type Heartbeat, type Mix, type SceneAudio } from '../src/index';
+import { BEDS, synthesize } from '../src/synthesis';
+import { THEME_CUES } from '../src/themes';
 
 function ensure(condition: boolean, description: string) {
   if (!condition) throw new Error(description);
@@ -40,6 +41,7 @@ export async function verifyFoley(): Promise<string[]> {
   const b = new Float32Array(256).fill(1);
   dormant.readWaveforms(a, b);
   ensure(a.every((n) => n === 0) && b.every((n) => n === 0), 'lazy Foley must return flat meters without opening a device');
+  ensure(dormant.readHeartbeat() === null, 'muted Foley must not report a live heartbeat');
   await dormant.dispose();
   passed.push('lazy startup and silent meters');
 
@@ -108,9 +110,42 @@ export async function verifyFoley(): Promise<string[]> {
   ensure(lifted.getChannelData(1).every((sample) => Math.abs(sample) <= .84), 'monitor output remains limited under inspection gain');
   passed.push('hard-left grain and real safe +18 dB monitor gain');
 
+  for (const [kind, pulse] of Object.entries(HEARTBEATS) as [Heartbeat, (typeof HEARTBEATS)[Heartbeat]][]) {
+    const buffer = await render({ beds: [kind] }, 'stereo', 2);
+    const period = Math.floor(buffer.sampleRate * 60 / pulse.bpm) / buffer.sampleRate;
+    const first = period + .007;
+    const second = period + pulse.split + .007;
+    const tail = period * 2 - .08;
+    const firstLevel = rms(buffer, 0, first, first + .03);
+    const secondLevel = rms(buffer, 0, second, second + .03);
+    ensure(firstLevel > .04 && secondLevel > .03, kind + ' must produce both audible thumps on schedule');
+    ensure(rms(buffer, 0, tail, tail + .03) < secondLevel * .42, kind + ' must decay between cycles');
+  }
+
+  const phaseContext = new OfflineAudioContext(2, 16000, 16000);
+  const phaseGraph = new FoleyGraph(phaseContext);
+  phaseGraph.setScene({ beds: ['heartbeat_low'] });
+  const firstFrame = phaseContext.suspend(.15).then(async () => {
+    const beat = phaseGraph.readHeartbeat();
+    const period = Math.floor(16000 * 60 / HEARTBEATS.heartbeat_low.bpm) / 16000;
+    ensure(beat?.kind === 'heartbeat_low' && beat.bpm === 62 && Math.abs(beat.phase - phaseContext.currentTime / period) < .00001, 'HUD phase follows the actual WebAudio clock');
+    await phaseContext.resume();
+  });
+  const changeFrame = phaseContext.suspend(.4).then(async () => {
+    phaseGraph.setScene({ beds: ['heartbeat_frantic'] });
+    const beat = phaseGraph.readHeartbeat();
+    ensure(beat?.kind === 'heartbeat_frantic' && beat.bpm === 135 && beat.phase === 0, 'HUD reanchors on a new audio tier');
+    phaseGraph.setPerformance(null, 0, true);
+    ensure(phaseGraph.readHeartbeat() === null, 'held audio suppresses a live heartbeat reading');
+    await phaseContext.resume();
+  });
+  // Surface assertion failures directly instead of leaving the renderer suspended.
+  await Promise.all([phaseContext.startRendering(), firstFrame, changeFrame]);
+  phaseGraph.dispose();
+
   for (const sampleRate of [16000, 44100, 48000, 96000]) {
     const context = new OfflineAudioContext(2, sampleRate, sampleRate);
-    for (const name of ['tape_hiss', 'mung_rain', 'projector_r', 'pot_thunder', 'archive_claps', 'glass_impact', 'tape_rewind', 'tape_pause', 'line_ring', 'city_rain', 'pot_grain_l'] as const) {
+    for (const name of [...BEDS, ...THEME_CUES, 'pot_thunder', 'archive_claps', 'glass_impact', 'tape_rewind', 'tape_pause', 'line_ring', 'city_rain', 'pot_grain_l'] as const) {
       const samples = synthesize(context, name).getChannelData(0);
       let level = 0;
       for (const sample of samples) {
@@ -120,6 +155,6 @@ export async function verifyFoley(): Promise<string[]> {
       ensure(Math.sqrt(level / samples.length) > 0.003, name + ' buffer must be audible');
     }
   }
-  passed.push('eleven finite and audible synthesized buffers at four device sample rates');
+  passed.push('all 22 buffers at four sample rates, three stereo lub-dub profiles, and audio-clock HUD synchronization');
   return passed;
 }

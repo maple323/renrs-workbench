@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, RefObject } from 'react'
-import { Foley } from '@rain/foley-audio'
+import { Foley, isHeartbeat } from '@rain/foley-audio'
 import { hasRequiredClues, isChoiceAvailable } from '@rain/scenario/choices'
 import type { Choice, Mix, Story } from '@rain/scenario'
 import { WeatherWindow } from './weather'
+import { HeartMonitor, ThemeCanvas, ThemeObject, environments } from './themes'
+import type { Environment } from './themes'
 
 const TAPE = 'ARC-2017-0723-B'
 const MIXES: { id: Mix; label: string; short: string }[] = [
@@ -13,14 +15,19 @@ const MIXES: { id: Mix; label: string; short: string }[] = [
 ]
 const WEATHER_NAMES = { clear: '晴夜', drizzle: '细雨', storm: '暴雨' }
 const number = (n: number) => String(n).padStart(2, '0')
+function awardClues(held: ReadonlySet<string>, ...grants: (string | undefined)[]): ReadonlySet<string> {
+  const newClues = grants.filter((clue): clue is string => !!clue && !held.has(clue))
+  return newClues.length ? new Set([...held, ...newClues]) : held
+}
 const toSeconds = (clock: string) => clock.split(':').reduce((time, field) => time * 60 + Number(field), 0)
 
-function Waveforms({ engine, sound, mix, inspection, peak }: {
+function Waveforms({ engine, sound, mix, inspection, peak, signal = '#52D69A' }: {
   engine: RefObject<Foley | null>
   sound: boolean
   mix: Mix
   inspection: boolean
   peak: boolean
+  signal?: string
 }) {
   const surface = useRef<HTMLCanvasElement>(null)
   const levelLeft = useRef<HTMLSpanElement>(null)
@@ -43,7 +50,7 @@ function Waveforms({ engine, sound, mix, inspection, peak }: {
           const input = channels[i]!
           const blocked = (i === 0 && mix === 'right') || (i === 1 && mix === 'left')
           const center = (.25 + .5 * i) * height
-          g.strokeStyle = blocked ? '#555C53' : peak ? '#E97865' : !sound ? '#555C53' : '#52D69A'
+          g.strokeStyle = blocked ? '#555C53' : peak ? '#E97865' : !sound ? '#555C53' : signal
           g.lineWidth = 1
           g.beginPath()
           let squareSum = 0
@@ -84,7 +91,7 @@ function Waveforms({ engine, sound, mix, inspection, peak }: {
       observer.disconnect()
       document.removeEventListener('visibilitychange', redraw)
     }
-  }, [engine, sound, mix, inspection, peak])
+  }, [engine, sound, mix, inspection, peak, signal])
   return <div className="ra-wave" aria-hidden="true">
     <div className="ra-wave-channels"><span>L</span><span>R</span></div>
     <canvas ref={surface} />
@@ -94,11 +101,14 @@ function Waveforms({ engine, sound, mix, inspection, peak }: {
 
 export function Stage({ story }: { story: Story }) {
   const nodes = useMemo(() => new Map(story.nodes.map((node) => [node.id, node])), [story])
-  const [playhead, setPlayhead] = useState({ id: story.start, beatIndex: 0, visit: 0 })
-  const { id, beatIndex, visit } = playhead
+  const [playhead, setPlayhead] = useState({ id: story.start, beatIndex: 0, visit: 0, clues: new Set<string>() as ReadonlySet<string> })
+  const { id, beatIndex, visit, clues } = playhead
+  const legacy = story.id === 'rain-archive-v2' && !story.theme
+  const theme: Environment = story.theme ?? 'paper'
+  const profile = environments[theme]
+  const requiresMix = useMemo(() => story.nodes.some((item) => item.choices.some((choice) => choice.requiresMix)), [story])
   const [manualMix, setManualMix] = useState<{ visit: number; beatIndex: number; value: Mix } | null>(null)
   const [released, setReleased] = useState<string | null>(null)
-  const [clues, setClues] = useState<ReadonlySet<string>>(() => new Set())
   const [active, setActive] = useState(false)
   const [sound, setSound] = useState(false)
   const [busySound, setBusySound] = useState(false)
@@ -112,7 +122,11 @@ export function Stage({ story }: { story: Story }) {
   const node = nodes.get(id)
   const beat = node?.beats[beatIndex]
   const ending = story.endings.includes(id)
-  const clock = active ? node?.clock ?? '19:50:00' : '19:50:00'
+  const clock = active ? node?.clock ?? '00:00:00' : nodes.get(story.start)?.clock ?? '00:00:00'
+  const heartbeat = active ? node?.audio.beds.find(isHeartbeat) : undefined
+  const clueNames = [...clues].map((clue) => story.meta?.clueLabels?.[clue] ?? clue)
+  const latestClue = clueNames.at(-1)
+  const status = !active ? '待机' : ending ? '结束' : theme === 'coldwar-dossier' ? '审讯中' : '记录中'
   const remaining = Math.max(0, 20 * 3600 - toSeconds(clock))
   const cueState = useMemo(() => {
     let weather = node?.stage.weather ?? 'clear'
@@ -204,7 +218,7 @@ export function Stage({ story }: { story: Story }) {
       setNotice('')
     } catch {
       if (generation !== audioGeneration.current) return
-      setNotice(shouldEnable ? '此浏览器未能开启声音，仍可使用声道开关完成剧情。' : '声音未能关闭，请再试一次。')
+      setNotice(shouldEnable ? '此浏览器未能开启声音，仍可继续阅读。' : '声音未能关闭，请再试一次。')
     } finally {
       if (generation === audioGeneration.current) setBusySound(false)
     }
@@ -212,7 +226,7 @@ export function Stage({ story }: { story: Story }) {
 
   function start(withSound: boolean) {
     moved.current = true
-    if (node?.clue) setClues(new Set([node.clue]))
+    setPlayhead((old) => ({ ...old, clues: awardClues(old.clues, node?.clue, beat?.clue) }))
     setActive(true)
     if (withSound) void toggleSound(true)
   }
@@ -222,7 +236,7 @@ export function Stage({ story }: { story: Story }) {
     leavingAdvance.current = document.activeElement?.matches('[data-advance]') === true
     // A double tap may not use the old beat's permission to jump a newly entered hold.
     setPlayhead((old) => old.visit === visit && old.beatIndex === beatIndex
-      ? { ...old, beatIndex: beatIndex + 1 } : old)
+      ? { ...old, beatIndex: beatIndex + 1, clues: awardClues(old.clues, node?.beats[beatIndex + 1]?.clue) } : old)
   }
 
   function handleReadingKeys(event: KeyboardEvent<HTMLElement>) {
@@ -238,9 +252,9 @@ export function Stage({ story }: { story: Story }) {
     if (!showActions || !target || !isChoiceAvailable(choice, clues, mix)) return
     moved.current = true
     leavingAdvance.current = false
-    const awarded = [choice.clue, target.clue].filter((clue): clue is string => !!clue)
-    if (awarded.length) setClues((old) => new Set([...old, ...awarded]))
-    setPlayhead({ id: target.id, beatIndex: 0, visit: visit + 1 })
+    setPlayhead((old) => old.visit === visit && old.beatIndex === beatIndex
+      ? { id: target.id, beatIndex: 0, visit: visit + 1, clues: awardClues(old.clues, choice.clue, target.clue, target.beats[0]?.clue) }
+      : old)
   }
 
   function reset() {
@@ -254,22 +268,28 @@ export function Stage({ story }: { story: Story }) {
     setNotice('')
     moved.current = true
     leavingAdvance.current = false
-    setPlayhead({ id: story.start, beatIndex: 0, visit: visit + 1 })
+    setPlayhead({ id: story.start, beatIndex: 0, visit: visit + 1, clues: new Set() })
     setManualMix(null)
     setReleased(null)
-    setClues(new Set())
     setActive(false)
   }
 
   if (!node || !beat) return <main role="alert">档案无法打开：找不到演出场景。</main>
   const artifact = active ? cueState.artifact : null
-  return <div className="ra-root" data-node={active ? id : 'intro'} data-mix={mix}
+  const mixControls = <div className="ra-mix" role="group" aria-label="监听声道">
+    {MIXES.map((control) => <button key={control.id} type="button"
+      aria-label={control.label} title={control.label} data-mix-control={control.id}
+      aria-pressed={mix === control.id} onClick={() => switchMix(control.id)}>{control.short}</button>)}
+  </div>
+  return <div className="ra-root" data-theme={legacy ? 'rain-archive' : theme} data-node={active ? id : 'intro'} data-mix={mix}
     data-beat={active ? beatIndex : undefined} data-beat-count={active ? node.beats.length : undefined}
     data-gain-db={cueState.gainDb} data-waveform={cueState.inspection ? 'inspect' : 'normal'}
     data-stage-shake={shake || undefined} data-hud-peak={peak || undefined}
     data-beat-hold={holdKey ? (waiting ? 'waiting' : 'ready') : undefined}>
-    <WeatherWindow weather={active ? cueState.weather : 'clear'} lamp={active ? cueState.lamp : 'amber'} />
-    <header className="ra-hud" aria-label="调音台">
+    {legacy
+      ? <WeatherWindow weather={active ? cueState.weather : 'clear'} lamp={active ? cueState.lamp : 'amber'} />
+      : <ThemeCanvas theme={theme} engine={foley} heartbeat={heartbeat} sound={sound} hold={!!holdMs} />}
+    {legacy ? <header className="ra-hud" aria-label="调音台">
       <div className="ra-hud-inner">
         <div className="ra-tape-label">
           <span className={active ? 'ra-reels ra-reels--running' : 'ra-reels'} aria-hidden="true"><i /><i /></span>
@@ -277,11 +297,7 @@ export function Stage({ story }: { story: Story }) {
         </div>
         <div className="ra-monitor">
           <Waveforms engine={foley} sound={sound} mix={mix} inspection={cueState.inspection} peak={peak} />
-          <div className="ra-mix" role="group" aria-label="监听声道">
-            {MIXES.map((control) => <button key={control.id} type="button"
-              aria-label={control.label} title={control.label} data-mix-control={control.id}
-              aria-pressed={mix === control.id} onClick={() => switchMix(control.id)}>{control.short}</button>)}
-          </div>
+          {mixControls}
         </div>
         <div className="ra-timing">
           <span className="ra-timecode">{clock}</span>
@@ -290,38 +306,64 @@ export function Stage({ story }: { story: Story }) {
           </span>
         </div>
       </div>
-    </header>
+    </header> : <header className="ra-hud ra-thematic-hud" aria-label={profile.label}>
+      <div className="ra-hud-inner">
+        <div className="ra-hud-id"><b>{profile.label}</b><small>{theme === 'coldwar-dossier' ? 'CW / 窄带' : profile.code}</small></div>
+        {theme === 'lantern-pulse' ? <HeartMonitor engine={foley} heartbeat={heartbeat} sound={sound} hold={!!holdMs} />
+          : theme === 'coldwar-dossier' ? <Waveforms engine={foley} sound={sound} mix={mix}
+            inspection={cueState.inspection} peak={peak} signal="#6CD48E" />
+          : <div className="ra-hud-notes">
+            <span data-current-witness="">{active ? beat.speaker ?? '记录' : profile.mode}</span>
+            {latestClue && <span className="ra-hud-clue" title={clueNames.join('、')}>{latestClue}</span>}
+          </div>}
+        <div className="ra-timing">
+          <span className="ra-timecode">{clock}</span>
+          <span className="ra-air"><i aria-hidden="true" />{theme === 'ink-bamboo' && active
+            ? <span data-hud-clues="">{clues.size}/{story.clues.length} 矛盾点</span> : status}</span>
+        </div>
+      </div>
+    </header>}
     {!active ? (
       <main className="ra-intro" id="ra-main">
         <div className="ra-intro-copy">
-          <div className="ra-kicker"><i /> 白杨里 · 声音档案</div>
+          <div className="ra-kicker"><i /> {legacy ? '白杨里 · 声音档案' : profile.mode}</div>
           <h1 tabIndex={-1} ref={heading}>{story.title}</h1>
-          <p className="ra-intro-period"><time>19:50</time><span aria-hidden="true">→</span><time>20:00</time><span>直播前十分钟</span></p>
-          <p className="ra-lead">白杨里那天一滴雨都没下。<br />《声纹志》剧场版</p>
+          {legacy ? <>
+            <p className="ra-intro-period"><time>19:50</time><span aria-hidden="true">→</span><time>20:00</time><span>直播前十分钟</span></p>
+            <p className="ra-lead">白杨里那天一滴雨都没下。<br />《声纹志》剧场版</p>
+          </> : <>
+            {story.meta?.author && <p className="ra-story-credit">{story.meta.author}{story.meta.license && <span> / {story.meta.license}</span>}</p>}
+            <p className="ra-lead">{story.meta?.description ?? profile.intro}</p>
+          </>}
           <div className="ra-start">
             <button type="button" className="ra-primary" data-start="sound" onClick={() => start(true)}>
-              <span aria-hidden="true">▶</span> 开启声音，进入录音室
+              <span aria-hidden="true">▶</span> {legacy ? '开启声音，进入录音室' : '开启声音，开始阅读'}
             </button>
             <button type="button" className="ra-secondary" data-start="silent" onClick={() => start(false)}>静音进入</button>
           </div>
-          <p className="ra-caption">建议戴耳机。静音模式也能调查所有线索。</p>
+          <p className="ra-caption">{theme === 'lantern-pulse'
+            ? '包含惊悚情节与逐步增强的低频心跳。静音也可完整阅读。'
+            : '建议戴耳机。静音模式也能调查所有线索。'}</p>
         </div>
-        <div className="ra-machine" aria-hidden="true">
+        {legacy ? <div className="ra-machine" aria-hidden="true">
           <div className="ra-machine-top"><span>TAPE ARCHIVE / B</span><span>19:50:00</span></div>
           <div className="ra-machine-reels"><i /><i /></div>
           <div className="ra-machine-bottom"><span>{TAPE}</span><span>◫</span></div>
-        </div>
+        </div> : <ThemeObject theme={theme} />}
       </main>
     ) : (
       <main className={'ra-play' + (artifact ? ' ra-play--artifact' : '')} id="ra-main">
         <div className="ra-session">
-          <span><i /> {ending ? '直播记录' : '录音室 / 白杨里'}</span>
-          <button type="button" data-audio-toggle="" disabled={busySound}
-            onClick={() => void toggleSound(!sound)}>{sound ? '关闭声音' : '开启声音'}</button>
+          <span><i /> {legacy ? ending ? '直播记录' : '录音室 / 白杨里' : ending ? profile.ending : profile.session}</span>
+          <div className="ra-session-controls">
+            {!legacy && requiresMix && mixControls}
+            <button type="button" data-audio-toggle="" disabled={busySound}
+              onClick={() => void toggleSound(!sound)}>{sound ? '关闭声音' : '开启声音'}</button>
+          </div>
         </div>
         <article className="ra-reading" aria-labelledby="ra-scene-title" key={visit} ref={reading} onKeyDown={handleReadingKeys}>
           <div className="ra-scene">
-            <div className="ra-kicker"><i /> <time>{clock}</time><span className="ra-kicker-divider" aria-hidden="true">/</span>{WEATHER_NAMES[cueState.weather]}</div>
+            <div className="ra-kicker"><i /> <time>{clock}</time><span className="ra-kicker-divider" aria-hidden="true">/</span>{legacy ? WEATHER_NAMES[cueState.weather] : profile.caption}</div>
             <h1 id="ra-scene-title" tabIndex={-1} ref={heading}>{node.title}</h1>
             <div className="ra-beat" aria-live="polite" aria-atomic="true">
               <div className="ra-beat-label">
@@ -340,16 +382,17 @@ export function Stage({ story }: { story: Story }) {
               </button>}
             </div>
           </div>
-          {artifact && <aside className="ra-artifact" aria-labelledby="ra-artifact-title" data-artifact="">
-            <div className="ra-artifact-label">白杨里 · 随带物件</div>
+          {artifact && <aside key={artifact.title} className="ra-artifact" aria-labelledby="ra-artifact-title" data-artifact="">
+            <div className="ra-artifact-label">{legacy ? '白杨里 · 随带物件' : profile.artifact}</div>
             <h2 id="ra-artifact-title">{artifact.title}</h2>
             {artifact.lines.map((line, i) => <p key={i}>{line}</p>)}
-            <div className="ra-paper-ref">{TAPE}</div>
+            <div className="ra-paper-ref">{legacy ? TAPE : profile.code}</div>
+            {!legacy && <span className="ra-artifact-seal" aria-hidden="true">{profile.seal}</span>}
           </aside>}
           <div className="ra-actions">
             {showActions && (ending ? (
-              <div className="ra-ending"><span><i /> 录音完毕</span>
-                <button className="ra-secondary" type="button" data-restart="" onClick={reset}>重听这盘带子</button></div>
+              <div className="ra-ending"><span><i /> {legacy ? '录音完毕' : profile.ending}</span>
+                <button className="ra-secondary" type="button" data-restart="" onClick={reset}>{legacy ? '重听这盘带子' : '从头重读'}</button></div>
             ) : (
               <div className="ra-choice-set" role="group" aria-label="接下来怎么做">
                 <span className="ra-choices-caption">下一步</span>
@@ -369,9 +412,12 @@ export function Stage({ story }: { story: Story }) {
       </main>
     )}
     {notice && <p role="status" className="ra-notice">{notice}</p>}
-    <footer className="ra-footer"><span>白杨里广播 · 声学档案</span>
-      {active && <span data-clue-count={clues.size}>已收录线索 <b>{number(clues.size)} / {number(story.clues.length)}</b></span>}
-      <span className="ra-footer-code">FIELD RECORDING <i aria-hidden="true" /></span>
+    <footer className="ra-footer"><span>{legacy ? '白杨里广播 · 声学档案' : 'Ren’Rs Workbench'}</span>
+      {active && story.clues.length > 0 && <span data-clue-count={clues.size}>已收录线索 <b>{number(clues.size)} / {number(story.clues.length)}</b></span>}
+      <span className="ra-footer-code">{legacy ? 'FIELD RECORDING' : profile.code} <i aria-hidden="true" /></span>
     </footer>
+    {!legacy && active && clueNames.length > 0 && <section className="ra-clue-index" aria-label="已收录线索">
+      <ul>{clueNames.map((label, index) => <li key={index}>{label}</li>)}</ul>
+    </section>}
   </div>
 }

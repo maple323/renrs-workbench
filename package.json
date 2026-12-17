@@ -10,8 +10,9 @@
     "validate": "node --import tsx packages/scenario/src/cli.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test \"packages/**/*.test.ts\" \"packages/**/*.test.mjs\"",
-    "build": "npm run validate && npm run typecheck && vite build --config apps/web/vite.config.ts && npm run export:html",
-    "export:html": "node packages/exporter/src/export.mjs dist/web dist/offline/rain-archive-v2.html",
+    "build": "npm run validate && npm run typecheck && vite build --config apps/web/vite.config.ts && npm run build:runtime && npm run export:html -- --all",
+    "build:runtime": "vite build --config apps/web/vite.config.ts --mode offline",
+    "export:html": "node --import tsx packages/exporter/src/export.mjs",
     "preview": "vite preview --config apps/web/vite.config.ts",
     "test:e2e": "playwright test"
   },

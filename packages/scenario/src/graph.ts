@@ -11,7 +11,7 @@ const RAIN_NODES = [
   'rehearsal', 'early', 'switch', ...RAIN_ENDINGS,
 ] as const;
 
-export type EndingStep = { from: string; label: string; to: string; mix?: 'right'; clue?: string; entryClue?: string };
+export type EndingStep = { from: string; label: string; to: string; mix?: 'right'; clue?: string; entryClue?: string; beatClues?: string[] };
 export type StorySummary = {
   nodes: number;
   edges: number;
@@ -120,10 +120,18 @@ export function validateStory(raw: unknown, options: { rainArchiveV2?: boolean }
     if (!byId.has(terminal)) issues.push(`Unknown ending node: ${terminal}`);
   }
 
+  for (const clue of Object.keys(story.meta?.clueLabels ?? {})) {
+    if (!clueBits.has(clue)) issues.push(`meta.clueLabels: unknown clue ${clue}`);
+  }
+  if (story.meta?.id && story.meta.id !== story.id) issues.push('meta.id must match story.id');
+
   const incoming = new Map(story.nodes.map((node) => [node.id, [] as string[]]));
   let edges = 0;
   for (const node of story.nodes) {
     if (node.clue && !clueBits.has(node.clue)) issues.push(`${node.id}: unknown entry clue ${node.clue}`);
+    for (const [index, beat] of node.beats.entries()) {
+      if (beat.clue && !clueBits.has(beat.clue)) issues.push(`${node.id} beat ${index + 1}: unknown clue ${beat.clue}`);
+    }
     if (endings.has(node.id) && node.choices.length > 0) issues.push(`Ending ${node.id} must be terminal`);
     if (!endings.has(node.id) && node.choices.length === 0) issues.push(`Non-ending ${node.id} has no exits`);
     for (const label of duplicates(node.choices.map((choice) => choice.label))) {
@@ -156,6 +164,13 @@ export function validateStory(raw: unknown, options: { rainArchiveV2?: boolean }
   if (issues.length > 0) return { ok: false, issues };
 
   const entryGrants = new Map(story.nodes.map(({ id, clue }) => [id, clue ? clueBits.get(clue)! : 0]));
+  // Choices appear after the last beat; every visited node awards its beat clues.
+  const nodeBeatClues = new Map(story.nodes.map(({ id, beats }) => [
+    id, [...new Set(beats.flatMap(({ clue }) => clue ? [clue] : []))],
+  ]));
+  const beatGrants = new Map([...nodeBeatClues].map(([id, clues]) => [
+    id, clues.reduce((mask, clue) => mask | clueBits.get(clue)!, 0),
+  ]));
   const details = new Map(story.nodes.map((node) => [
     node.id,
     node.choices.map((choice) => ({
@@ -177,16 +192,17 @@ export function validateStory(raw: unknown, options: { rainArchiveV2?: boolean }
   for (let head = 0; head < states.length; head++) {
     const { node, mask } = states[head]!;
     playableNodes.add(node);
-    attained |= mask;
+    const available = mask | beatGrants.get(node)!;
+    attained |= available;
     if (endings.has(node)) {
       if (!firstEnding.has(node)) firstEnding.set(node, head);
       terminalStates.push(head);
     }
 
     for (const [i, { choice, need, grant }] of details.get(node)!.entries()) {
-      if ((mask & need) !== need) continue;
+      if ((available & need) !== need) continue;
       traversed.get(node)!.add(i);
-      const nextMask = mask | grant | entryGrants.get(choice.to)!;
+      const nextMask = available | grant | entryGrants.get(choice.to)!;
       const key = `${choice.to}:${nextMask}`;
       const existing = indexByKey.get(key);
       if (existing !== undefined) {
@@ -198,6 +214,8 @@ export function validateStory(raw: unknown, options: { rainArchiveV2?: boolean }
       }
       indexByKey.set(key, states.length);
       const step: EndingStep = { from: node, label: choice.label, to: choice.to };
+      const beatClues = nodeBeatClues.get(node)!;
+      if (beatClues.length) step.beatClues = beatClues;
       if (choice.requiresMix) step.mix = choice.requiresMix;
       const entryClue = byId.get(choice.to)!.clue;
       if (choice.clue) step.clue = choice.clue;

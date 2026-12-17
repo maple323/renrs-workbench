@@ -1,4 +1,4 @@
-name: Rain Archive verification
+name: Workbench verification
 
 on:
   pull_request:
@@ -29,6 +29,6 @@ jobs:
       - run: npm run test:e2e
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: rain-archive-v2-offline
-          path: dist/offline/rain-archive-v2.html
+          name: workbench-offline
+          path: dist/offline/*.html
           if-no-files-found: error

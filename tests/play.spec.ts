@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 import type { Story } from '@rain/scenario';
 
-const story = JSON.parse(readFileSync(new URL('../stories/rain-archive-v2/story.json', import.meta.url), 'utf8')) as Story;
-const offline = new URL('../dist/offline/rain-archive-v2.html', import.meta.url).href;
+const story = JSON.parse(readFileSync(new URL('./fixtures/rain-archive-v2.json', import.meta.url), 'utf8')) as Story;
+const offline = new URL('../dist/compat/rain-archive-v2.html', import.meta.url).href;
 const root = (page: Page) => page.locator('.ra-root');
 const advance = (page: Page) => page.locator('[data-advance]');
 const line = (page: Page) => page.locator('[data-beat-text]');
@@ -63,7 +63,7 @@ const endings: Record<string, Step[]> = {
   city: [['credits', 2, 'city']],
 };
 
-for (const mode of ['web', 'offline']) {
+for (const mode of ['offline']) {
   for (const [ending, finale] of Object.entries(endings)) {
     test(`${mode}: exact beats, plays ${ending}; incomplete clue set hides archive`, async ({ page, context }) => {
       const issues: string[] = [];
@@ -133,7 +133,7 @@ for (const mode of ['web', 'offline']) {
 }
 
 test('single current line, keyboard advance, and effect cues appear only on their beats', async ({ page }) => {
-  await page.goto('/');
+  await page.goto(offline);
   await page.locator('[data-start="silent"]').click();
   await expect(line(page)).toHaveText('「陈默，十分钟。台长今晚也在车里听，别出岔子。」');
   await expect(page.locator('[data-speaker]')).toHaveText('林导播');
@@ -156,7 +156,7 @@ test('single current line, keyboard advance, and effect cues appear only on thei
 });
 
 test('user gesture starts audio; scripted +18 and solo affect actual monitoring; restart resets', async ({ page }) => {
-  await page.goto('/');
+  await page.goto(offline);
   await page.locator('[data-start="sound"]').click();
   await expect(page.locator('[data-audio-toggle]')).toHaveText('关闭声音');
   await follow(page, [['studio', 0, 'tape'], ['tape', 0, 'whisper']]);
@@ -186,7 +186,7 @@ test('unsupported audio degrades without blocking the clue', async ({ page }) =>
     Object.defineProperty(window, 'AudioContext', { value: blocked });
     Object.defineProperty(window, 'webkitAudioContext', { value: blocked });
   });
-  await page.goto('/');
+  await page.goto(offline);
   await page.locator('[data-start="sound"]').click();
   await expect(page.getByText('此浏览器未能开启声音', { exact: false })).toBeVisible();
   await follow(page, [['studio', 0, 'tape'], ['tape', 0, 'whisper']]);

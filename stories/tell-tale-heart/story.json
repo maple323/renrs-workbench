@@ -1,0 +1,434 @@
+{
+  "id": "tell-tale-heart",
+  "title": "泄密的心",
+  "meta": {
+    "id": "tell-tale-heart",
+    "author": "埃德加·爱伦·坡",
+    "source": "https://eapoe.org/works/tales/thearta.htm",
+    "license": "Public Domain",
+    "description": "第一人称惊悚；听地板下的心跳从微弱变得急促。",
+    "clueLabels": {
+      "blue_eye": "淡蓝的秃鹫眼",
+      "underboards": "地板下的秘密",
+      "heard_once": "只有我听见"
+    }
+  },
+  "theme": "lantern-pulse",
+  "start": "eye",
+  "characters": [
+    {
+      "name": "我",
+      "description": "执意证明自己镇定的叙述者。"
+    },
+    {
+      "name": "老人",
+      "description": "有一只蒙着薄翳的淡蓝眼睛。"
+    },
+    {
+      "name": "警官",
+      "description": "深夜来访，共三人。"
+    }
+  ],
+  "clues": [
+    "blue_eye",
+    "underboards",
+    "heard_once"
+  ],
+  "endings": [
+    "waited_out",
+    "sent_away",
+    "confession"
+  ],
+  "nodes": [
+    {
+      "id": "eye",
+      "clock": "23:40:00",
+      "title": "那只眼睛",
+      "stage": {
+        "weather": "clear",
+        "lamp": "amber"
+      },
+      "audio": {
+        "beds": [
+          "lantern_hum"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "我",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "您听我从头说。我记得这样清楚，怎么会发疯？"
+        },
+        {
+          "speaker": "我",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "我并不恨老人。他的金子我也不要。只是那只淡蓝的眼，像秃鹫蒙着一层薄翳。",
+          "clue": "blue_eye"
+        }
+      ],
+      "choices": [
+        {
+          "label": "把油灯遮住",
+          "to": "seven_nights"
+        }
+      ]
+    },
+    {
+      "id": "seven_nights",
+      "clock": "00:00:00",
+      "title": "七个夜晚",
+      "stage": {
+        "weather": "clear",
+        "lamp": "off"
+      },
+      "audio": {
+        "beds": [
+          "lantern_hum"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "我",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "七夜，都是午夜。把油灯开一线；光只够落在一个地方。"
+        },
+        {
+          "speaker": "我",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "那只眼总闭着。白天我照旧问他睡得可好。"
+        }
+      ],
+      "choices": [
+        {
+          "label": "第八夜，推开门",
+          "to": "eighth_night"
+        }
+      ]
+    },
+    {
+      "id": "eighth_night",
+      "clock": "00:10:00",
+      "title": "他醒了",
+      "stage": {
+        "weather": "clear",
+        "lamp": "amber"
+      },
+      "audio": {
+        "beds": [
+          "lantern_hum",
+          "heartbeat_low"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "老人",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "谁？"
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": "floor_creak",
+          "hud": null,
+          "artifact": null,
+          "text": "铰链不再动。油灯铜片在指腹底下凉了。"
+        },
+        {
+          "speaker": "我",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "足足一小时谁也没动。后来灯缝照见他的眼睛，睁着。"
+        },
+        {
+          "speaker": "我",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "隔着布，像一只表还在走。邻居不会也听见吧？"
+        }
+      ],
+      "choices": [
+        {
+          "label": "听到声音停下",
+          "to": "boards"
+        }
+      ]
+    },
+    {
+      "id": "boards",
+      "clock": "03:55:00",
+      "title": "三块地板",
+      "stage": {
+        "weather": "clear",
+        "lamp": "amber"
+      },
+      "audio": {
+        "beds": [
+          "lantern_hum"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "我",
+          "mood": null,
+          "sfx": "floor_creak",
+          "hud": null,
+          "artifact": null,
+          "text": "我把老人藏在三块地板底下。装回去后，没有哪一块比旁边的高。",
+          "clue": "underboards"
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "四点钟。门外有人敲门。"
+        }
+      ],
+      "choices": [
+        {
+          "label": "开门",
+          "to": "three_officers"
+        }
+      ]
+    },
+    {
+      "id": "three_officers",
+      "clock": "04:00:00",
+      "title": "三把椅子",
+      "stage": {
+        "weather": "clear",
+        "lamp": "amber"
+      },
+      "audio": {
+        "beds": [
+          "lantern_hum",
+          "heartbeat_mid"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "警官",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "邻居听见一声喊。我们来看看。"
+        },
+        {
+          "speaker": "我",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "做梦罢了。老人出远门。请坐。"
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": "floor_creak",
+          "hud": null,
+          "artifact": null,
+          "text": "三名警官微笑着坐下。我的椅子就在那三块板上。"
+        },
+        {
+          "speaker": "我",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "话讲到一半，底下又响了一下。",
+          "clue": "heard_once"
+        }
+      ],
+      "choices": [
+        {
+          "label": "继续和他们说话",
+          "to": "louder"
+        },
+        {
+          "label": "说楼梯口的灯灭了，请一位警官去看",
+          "to": "sent_away",
+          "requiresClues": [
+            "underboards"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "louder",
+      "clock": "04:09:00",
+      "title": "他们还在笑",
+      "stage": {
+        "weather": "clear",
+        "lamp": "amber"
+      },
+      "audio": {
+        "beds": [
+          "lantern_hum",
+          "heartbeat_frantic"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "警官",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "您方才说，老人什么时候走的？"
+        },
+        {
+          "speaker": "我",
+          "mood": null,
+          "sfx": "floor_creak",
+          "hud": null,
+          "artifact": null,
+          "text": "我提高嗓门，椅子拖得刺耳。那声音却不随椅子动。"
+        },
+        {
+          "speaker": "我",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "他们听见了。否则他们为什么还笑？"
+        }
+      ],
+      "choices": [
+        {
+          "label": "强作镇定，等他们问完",
+          "to": "waited_out"
+        },
+        {
+          "label": "嘶喊出来，掀开地板",
+          "to": "confession",
+          "requiresClues": [
+            "heard_once"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "waited_out",
+      "clock": "04:18:00",
+      "title": "强作镇定",
+      "stage": {
+        "weather": "clear",
+        "lamp": "off"
+      },
+      "audio": {
+        "beds": [
+          "lantern_hum",
+          "heartbeat_mid"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "警官",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "好，今天先问到这儿。"
+        },
+        {
+          "speaker": "我",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "门关上了。三个人的脚步下了楼。剩下那一种，不往下走。"
+        }
+      ],
+      "choices": []
+    },
+    {
+      "id": "sent_away",
+      "clock": "04:12:00",
+      "title": "借故支开",
+      "stage": {
+        "weather": "clear",
+        "lamp": "off"
+      },
+      "audio": {
+        "beds": [
+          "lantern_hum",
+          "heartbeat_low"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "警官",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "都带上灯。邻居或许还醒着。"
+        },
+        {
+          "speaker": "我",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "三道灯影出了门。我没爬起来。黑下来以后，椅脚比刚才更硌地板。"
+        }
+      ],
+      "choices": []
+    },
+    {
+      "id": "confession",
+      "clock": "04:14:00",
+      "title": "掀开地板",
+      "stage": {
+        "weather": "clear",
+        "lamp": "amber"
+      },
+      "audio": {
+        "beds": [
+          "lantern_hum",
+          "heartbeat_frantic"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "我",
+          "mood": null,
+          "sfx": "floor_creak",
+          "hud": null,
+          "artifact": null,
+          "text": "别装了！是我杀的！掀开这几块板！是他的心！"
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": "floor_creak",
+          "hud": null,
+          "artifact": null,
+          "text": "最后一把椅子倒下。三个人都不笑了。"
+        }
+      ],
+      "choices": []
+    }
+  ]
+}

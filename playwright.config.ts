@@ -13,7 +13,7 @@ export default defineConfig({
       : {},
   },
   webServer: {
-    command: 'npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
+    command: 'npm run export:html -- tests/fixtures/rain-archive-v2.json dist/compat/rain-archive-v2.html && npm run export:html -- examples/minimal/story.json dist/compat/custom.html && npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
     url: 'http://127.0.0.1:4173',
     timeout: 20_000,
     reuseExistingServer: false,

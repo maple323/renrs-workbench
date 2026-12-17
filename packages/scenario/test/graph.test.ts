@@ -149,7 +149,7 @@ test('UI choice logic matches clue and channel requirements', () => {
 
 test('packaged story reaches all four endings; archive cannot bypass three clues and the right channel', () => {
   const input: unknown = JSON.parse(readFileSync(
-    new URL('../../../stories/rain-archive-v2/story.json', import.meta.url), 'utf8',
+    new URL('../../../tests/fixtures/rain-archive-v2.json', import.meta.url), 'utf8',
   ));
   const result = validateStory(input, { rainArchiveV2: true });
   assert(result.ok, result.ok ? undefined : result.issues.join('\n'));
@@ -196,7 +196,7 @@ test('packaged story reaches all four endings; archive cannot bypass three clues
 
 test('authored dialogue remains verbatim, including punctuation and nested quotes', () => {
   const input: unknown = JSON.parse(readFileSync(
-    new URL('../../../stories/rain-archive-v2/story.json', import.meta.url), 'utf8',
+    new URL('../../../tests/fixtures/rain-archive-v2.json', import.meta.url), 'utf8',
   ));
   const { nodes } = StorySchema.parse(input);
   const expected: Record<string, string[]> = {
@@ -245,7 +245,7 @@ test('authored dialogue remains verbatim, including punctuation and nested quote
 
 test('authored controls carry the required paper, stereo and timed ending cues in order', () => {
   const input: unknown = JSON.parse(readFileSync(
-    new URL('../../../stories/rain-archive-v2/story.json', import.meta.url), 'utf8',
+    new URL('../../../tests/fixtures/rain-archive-v2.json', import.meta.url), 'utf8',
   ));
   const { nodes } = StorySchema.parse(input);
   const beats = (id: string) => nodes.find((node) => node.id === id)!.beats;
@@ -263,4 +263,20 @@ test('authored controls carry the required paper, stereo and timed ending cues i
   assert.equal(beats('archive')[0]?.holdMs, 3000);
   assert.deepEqual(beats('archive').slice(1, 3).map((beat) => beat.sfx), ['archive_mix', 'pot_thunder']);
   assert(beats('archive').at(-1)?.artifact?.title.includes('ARC-0000'));
+});
+
+test('beat clue unlocks a same-node choice, but a clue on its destination does not', async () => {
+  const input = JSON.parse(readFileSync(new URL('../../../examples/minimal/story.json', import.meta.url), 'utf8'));
+  const ok = validateStory(input);
+  assert(ok.ok);
+  assert.deepEqual(ok.summary.endingPaths.done![0]?.beatClues, ['seal']);
+  input.nodes[1].beats[0].clue = input.nodes[0].beats[1].clue;
+  delete input.nodes[0].beats[1].clue;
+  const blocked = validateStory(input);
+  assert(!blocked.ok);
+  assert(blocked.issues.some((issue) => issue.includes('Ending unreachable')));
+  input.nodes[1].beats[0].clue = 'undeclared';
+  const bogus = validateStory(input);
+  assert(!bogus.ok);
+  assert(bogus.issues.some((issue) => issue.includes('unknown clue undeclared')));
 });

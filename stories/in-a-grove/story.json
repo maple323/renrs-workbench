@@ -1,0 +1,593 @@
+{
+  "id": "in-a-grove",
+  "title": "竹林中",
+  "meta": {
+    "id": "in-a-grove",
+    "author": "芥川龙之介",
+    "source": "https://www.aozora.gr.jp/cards/000879/card179.html",
+    "license": "Public Domain",
+    "description": "四份证词并排阅读；同一处伤口，未必指向同一个故事。",
+    "clueLabels": {
+      "rope": "杉根旁的绳",
+      "comb": "未入库的梳子",
+      "twenty_three": "二十三合",
+      "dagger": "失去下落的短刀"
+    }
+  },
+  "theme": "ink-bamboo",
+  "start": "intake",
+  "characters": [
+    {
+      "name": "检非违使",
+      "description": "执笔审查彼此矛盾的供词。"
+    },
+    {
+      "name": "樵夫",
+      "description": "最先发现尸身的人。"
+    },
+    {
+      "name": "多襄丸",
+      "description": "认下杀人，却计较怎样杀。"
+    },
+    {
+      "name": "真砂",
+      "description": "武弘之妻，在清水寺讲出另一份供词。"
+    },
+    {
+      "name": "武弘（巫女传言）",
+      "description": "死者的声音，由巫女转述。"
+    }
+  ],
+  "clues": [
+    "rope",
+    "comb",
+    "twenty_three",
+    "dagger"
+  ],
+  "endings": [
+    "sealed",
+    "tajomaru_record",
+    "spirit_record"
+  ],
+  "nodes": [
+    {
+      "id": "intake",
+      "clock": "06:10:00",
+      "title": "山科案卷",
+      "stage": {
+        "weather": "clear",
+        "lamp": "amber"
+      },
+      "audio": {
+        "beds": [
+          "bamboo_wind",
+          "bamboo_room"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "书记",
+          "mood": null,
+          "sfx": "wood_clapper",
+          "hud": null,
+          "artifact": {
+            "title": "收案簿",
+            "lines": [
+              "死者：金泽武弘",
+              "收案：山科道东，杉根下"
+            ]
+          },
+          "text": "山科道旁，竹林深处。一名武士，胸口一处伤。"
+        },
+        {
+          "speaker": "检非违使",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "把找到他的人叫上来。先听他看见了什么。"
+        }
+      ],
+      "choices": [
+        {
+          "label": "听樵夫的口供",
+          "to": "woodcutter"
+        }
+      ]
+    },
+    {
+      "id": "woodcutter",
+      "clock": "06:25:00",
+      "title": "杉根下",
+      "stage": {
+        "weather": "clear",
+        "lamp": "amber"
+      },
+      "audio": {
+        "beds": [
+          "bamboo_wind",
+          "bamboo_room"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "樵夫",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": {
+            "title": "口供一 · 樵夫",
+            "lines": [
+              "仰卧，一处胸伤。",
+              "未见兵刃。"
+            ]
+          },
+          "text": "他仰面躺着。帽子没掉。伤口上伏着一只马蝇。"
+        },
+        {
+          "speaker": "樵夫",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": {
+            "title": "口供一 · 樵夫",
+            "lines": [
+              "杉根旁有绳。",
+              "双手是否仍被束缚：未记。"
+            ]
+          },
+          "text": "杉根边有一条绳。我没碰。",
+          "clue": "rope"
+        },
+        {
+          "speaker": "樵夫",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": {
+            "title": "口供一 · 樵夫",
+            "lines": [
+              "目见：木梳一把。",
+              "入库：无梳。"
+            ]
+          },
+          "text": "还有一把梳子。可我喊人回来，谁也没有交上那把梳子。",
+          "clue": "comb"
+        }
+      ],
+      "choices": [
+        {
+          "label": "叫多襄丸",
+          "to": "tajomaru"
+        }
+      ]
+    },
+    {
+      "id": "tajomaru",
+      "clock": "08:00:00",
+      "title": "第二十三合",
+      "stage": {
+        "weather": "clear",
+        "lamp": "amber"
+      },
+      "audio": {
+        "beds": [
+          "bamboo_wind",
+          "bamboo_room"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "多襄丸",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": {
+            "title": "口供二 · 多襄丸",
+            "lines": [
+              "声称动手前已经解绳。",
+              "凶器：长刀。"
+            ]
+          },
+          "text": "先是绑了他。后来我松了绳。打一个被捆住的人，不算赢。"
+        },
+        {
+          "speaker": "多襄丸",
+          "mood": null,
+          "sfx": "wood_clapper",
+          "hud": null,
+          "artifact": {
+            "title": "口供二 · 多襄丸",
+            "lines": [
+              "第二十三合，长刀刺胸。",
+              "自称亲手解绳。"
+            ]
+          },
+          "text": "二十三合。都城里能接我二十三合的，就他一个。",
+          "clue": "twenty_three"
+        },
+        {
+          "speaker": "检非违使",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "你倒记得清。她往哪边走的？"
+        },
+        {
+          "speaker": "多襄丸",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "那我没数。"
+        }
+      ],
+      "choices": [
+        {
+          "label": "听清水寺送来的供词",
+          "to": "masago"
+        }
+      ]
+    },
+    {
+      "id": "masago",
+      "clock": "09:30:00",
+      "title": "他没有开口",
+      "stage": {
+        "weather": "clear",
+        "lamp": "amber"
+      },
+      "audio": {
+        "beds": [
+          "bamboo_wind",
+          "bamboo_room"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "真砂",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": {
+            "title": "口供三 · 真砂",
+            "lines": [
+              "多襄丸离去时，武弘仍被缚。",
+              "未见决斗。"
+            ]
+          },
+          "text": "他还绑在杉树上。我叫他别那样看我。"
+        },
+        {
+          "speaker": "真砂",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": {
+            "title": "口供三 · 真砂",
+            "lines": [
+              "凶器：随身短刀。",
+              "称武弘死后解绳，未能交验短刀。"
+            ]
+          },
+          "text": "多襄丸走后，我拾起短刀。他嘴唇动了。等我解开绳，他已经不动了。",
+          "clue": "dagger"
+        },
+        {
+          "speaker": "检非违使",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "你肯画押？"
+        },
+        {
+          "speaker": "真砂",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "纸上的事，我肯。他当时在想什么，我不能替他说。"
+        }
+      ],
+      "choices": [
+        {
+          "label": "让巫女进来",
+          "to": "medium"
+        }
+      ]
+    },
+    {
+      "id": "medium",
+      "clock": "11:10:00",
+      "title": "借一副喉咙",
+      "stage": {
+        "weather": "clear",
+        "lamp": "amber"
+      },
+      "audio": {
+        "beds": [
+          "bamboo_wind",
+          "bamboo_room"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "武弘（巫女传言）",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": {
+            "title": "口供四 · 招魂",
+            "lines": [
+              "供称以真砂的短刀自尽。",
+              "末后有人靠近，拔去了短刀。"
+            ]
+          },
+          "text": "绳松了一截。我够得到她的短刀。"
+        },
+        {
+          "speaker": "武弘（巫女传言）",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "后来有人蹲下。没有说话。刀一离身，竹叶就不响了。"
+        },
+        {
+          "speaker": "书记",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "我该在供词下面写谁的名字？"
+        }
+      ],
+      "choices": [
+        {
+          "label": "并排摊开四份口供",
+          "to": "compare"
+        }
+      ]
+    },
+    {
+      "id": "compare",
+      "clock": "11:45:00",
+      "title": "对读",
+      "stage": {
+        "weather": "clear",
+        "lamp": "amber"
+      },
+      "audio": {
+        "beds": [
+          "bamboo_wind",
+          "bamboo_room"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "书记",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": {
+            "title": "物证对照",
+            "lines": [
+              "绳索：找到，不能证明何时解开。",
+              "木梳：樵夫目见，未入库。",
+              "长刀／短刀：证词互斥，均未呈验。",
+              "决斗：多襄丸说二十三合，真砂未见。"
+            ]
+          },
+          "text": "绳子在。梳子、长刀、短刀，都不在。"
+        },
+        {
+          "speaker": "检非违使",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "三个人都替死者说过最后一句话。记下各自怎么说就好。"
+        }
+      ],
+      "choices": [
+        {
+          "label": "起草结案文书",
+          "to": "ruling"
+        }
+      ]
+    },
+    {
+      "id": "ruling",
+      "clock": "12:00:00",
+      "title": "留一行",
+      "stage": {
+        "weather": "clear",
+        "lamp": "amber"
+      },
+      "audio": {
+        "beds": [
+          "bamboo_wind",
+          "bamboo_room"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "书记",
+          "mood": null,
+          "sfx": "wood_clapper",
+          "hud": null,
+          "artifact": null,
+          "text": "死因那一栏，写什么？"
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "砚里的墨已经磨匀。"
+        }
+      ],
+      "choices": [
+        {
+          "label": "悬案封存",
+          "to": "sealed"
+        },
+        {
+          "label": "采信多襄丸之辞",
+          "to": "tajomaru_record",
+          "requiresClues": [
+            "rope",
+            "twenty_three"
+          ]
+        },
+        {
+          "label": "采信亡灵之辞",
+          "to": "spirit_record",
+          "requiresClues": [
+            "dagger",
+            "comb"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sealed",
+      "clock": "12:05:00",
+      "title": "悬案封存",
+      "stage": {
+        "weather": "clear",
+        "lamp": "off"
+      },
+      "audio": {
+        "beds": [
+          "bamboo_wind",
+          "bamboo_room"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "检非违使",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "录四供。死因未明。"
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": {
+            "title": "结案簿 · 封存",
+            "lines": [
+              "死因：未明",
+              "卷宗：留待覆勘"
+            ]
+          },
+          "text": "红印压在折缝上，没有压住那一格空白。"
+        }
+      ],
+      "choices": []
+    },
+    {
+      "id": "tajomaru_record",
+      "clock": "12:05:00",
+      "title": "采信多襄丸之辞",
+      "stage": {
+        "weather": "clear",
+        "lamp": "amber"
+      },
+      "audio": {
+        "beds": [
+          "bamboo_wind",
+          "bamboo_room"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "检非违使",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "录：死于决斗。暂采多襄丸所供。"
+        },
+        {
+          "speaker": "书记",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "二十三合，我也写进去？"
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": {
+            "title": "结案簿 · 决斗",
+            "lines": [
+              "暂采：多襄丸之辞",
+              "长刀未呈验"
+            ]
+          },
+          "text": "他将「二十三」誊得端正；花了比写死者名字更多的工夫。"
+        }
+      ],
+      "choices": []
+    },
+    {
+      "id": "spirit_record",
+      "clock": "12:05:00",
+      "title": "采信亡灵之辞",
+      "stage": {
+        "weather": "clear",
+        "lamp": "off"
+      },
+      "audio": {
+        "beds": [
+          "bamboo_wind",
+          "bamboo_room"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "检非违使",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "具录自尽。下方注明：巫女传言。"
+        },
+        {
+          "speaker": "书记",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "那，拔刀的人呢？"
+        },
+        {
+          "speaker": null,
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": {
+            "title": "结案簿 · 自尽",
+            "lines": [
+              "暂采：巫女传言",
+              "拔刀者：未详"
+            ]
+          },
+          "text": "无人应答。门外有人捡起一片竹叶，又放下。"
+        }
+      ],
+      "choices": []
+    }
+  ]
+}

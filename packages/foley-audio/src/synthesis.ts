@@ -1,8 +1,11 @@
-export const BEDS = ['tape_hiss', 'mung_rain', 'projector_r'] as const;
+import { type ThemeSound, THEME_BEDS, isThemeSound, renderTheme, themeSounds } from './themes';
+
+export const BEDS = ['tape_hiss', 'mung_rain', 'projector_r', ...THEME_BEDS] as const;
 export type Bed = (typeof BEDS)[number];
-export type Sound = Bed | 'pot_thunder' | 'archive_claps' | 'glass_impact' | 'tape_rewind' | 'tape_pause' | 'line_ring' | 'city_rain' | 'pot_grain_l';
+export type Sound = Bed | ThemeSound | 'pot_thunder' | 'archive_claps' | 'glass_impact' | 'tape_rewind' | 'tape_pause' | 'line_ring' | 'city_rain' | 'pot_grain_l';
 
 export const sounds: Record<Sound, { duration: number; level: number }> = {
+  ...themeSounds,
   tape_hiss: { duration: 5.731, level: 0.105 },
   mung_rain: { duration: 7.117, level: 0.29 },
   projector_r: { duration: 3.875, level: 0.34 },
@@ -41,7 +44,12 @@ export function synthesize(context: BaseAudioContext, kind: Sound): AudioBuffer 
   const rate = context.sampleRate;
   const buffer = context.createBuffer(1, Math.floor(rate * sounds[kind].duration), rate);
   const out = buffer.getChannelData(0);
-  const seeds: Record<Sound, number> = {
+  if (isThemeSound(kind)) {
+    renderTheme(out, rate, kind);
+    normalize(out);
+    return buffer;
+  }
+  const seeds: Record<Exclude<Sound, ThemeSound>, number> = {
     tape_hiss: 1500, mung_rain: 42923, projector_r: 41059, pot_thunder: 8291, archive_claps: 9803,
     glass_impact: 84323, tape_rewind: 5227, tape_pause: 679, line_ring: 731, city_rain: 4052, pot_grain_l: 1207,
   };
@@ -177,10 +185,14 @@ export function synthesize(context: BaseAudioContext, kind: Sound): AudioBuffer 
       out[i] = value * finish;
     }
   }
+  normalize(out);
+  return buffer;
+}
+
+function normalize(out: Float32Array) {
   let peak = 1;
   for (const sample of out) peak = Math.max(peak, Math.abs(sample));
   if (peak > 1) {
     for (let i = 0; i < out.length; i++) out[i] = out[i]! / peak;
   }
-  return buffer;
 }

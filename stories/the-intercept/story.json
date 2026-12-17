@@ -1,0 +1,519 @@
+{
+  "id": "the-intercept",
+  "title": "截获（The Intercept）",
+  "meta": {
+    "id": "the-intercept",
+    "author": "Inkle Studios",
+    "source": "https://github.com/inkle/the-intercept/tree/2a816b56e61ce4bf02bec1c638074645bdd871e3",
+    "license": "MIT",
+    "description": "冷战审讯；电文、口供和旁证能打开不同谈判路径。",
+    "clueLabels": {
+      "route": "北站口供",
+      "intercept": "截收电文",
+      "corroborated": "停运记录／票号旁证"
+    }
+  },
+  "theme": "coldwar-dossier",
+  "start": "arrival",
+  "characters": [
+    {
+      "name": "审讯员",
+      "description": "必须在本班结束前核定截获电报的真实性。"
+    },
+    {
+      "name": "信使",
+      "description": "被捕时只携带手套和一张寄存票。"
+    },
+    {
+      "name": "值机员",
+      "description": "隔着内线汇报电讯与纸面档案。"
+    }
+  ],
+  "clues": [
+    "route",
+    "intercept",
+    "corroborated"
+  ],
+  "endings": [
+    "code_obtained",
+    "misdirected",
+    "transferred"
+  ],
+  "nodes": [
+    {
+      "id": "arrival",
+      "clock": "22:10:00",
+      "title": "登记",
+      "stage": {
+        "weather": "clear",
+        "lamp": "amber"
+      },
+      "audio": {
+        "beds": [
+          "room_hum"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "值机员",
+          "mood": null,
+          "sfx": "teletype_click",
+          "hud": null,
+          "artifact": {
+            "title": "机密 · 截收登记",
+            "lines": [
+              "频段：西线 07",
+              "封存号：D–041",
+              "明文：未确认"
+            ]
+          },
+          "text": "西线截收一份电报。译不出。信使没有开口。"
+        },
+        {
+          "speaker": "信使",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "如果你们已经能译，就不用请我坐下。"
+        }
+      ],
+      "choices": [
+        {
+          "label": "问他经过哪一站",
+          "to": "route"
+        },
+        {
+          "label": "先核对截收纸带",
+          "to": "intercept"
+        }
+      ]
+    },
+    {
+      "id": "route",
+      "clock": "22:12:00",
+      "title": "末班车",
+      "stage": {
+        "weather": "clear",
+        "lamp": "amber"
+      },
+      "audio": {
+        "beds": [
+          "room_hum"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "审讯员",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "从哪一站进城？"
+        },
+        {
+          "speaker": "信使",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": {
+            "title": "口供 · 行程",
+            "lines": [
+              "自称北站进城，乘末班车。",
+              "现场物品：寄存票一张。"
+            ]
+          },
+          "text": "北站。末班车。毛毛雨，站牌没亮。",
+          "clue": "route"
+        },
+        {
+          "speaker": "值机员",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "话是这样记。北站运行表，我去拿。"
+        }
+      ],
+      "choices": [
+        {
+          "label": "调出电文，暂不让他看",
+          "to": "intercept"
+        },
+        {
+          "label": "先用行程试探口供",
+          "to": "pressure"
+        }
+      ]
+    },
+    {
+      "id": "intercept",
+      "clock": "22:13:00",
+      "title": "封套 D–041",
+      "stage": {
+        "weather": "clear",
+        "lamp": "amber"
+      },
+      "audio": {
+        "beds": [
+          "room_hum"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "值机员",
+          "mood": null,
+          "sfx": "paper_flip",
+          "hud": null,
+          "artifact": {
+            "title": "机密 · 截获电文",
+            "lines": [
+              "D–041 / 西线 07",
+              "北 末班／钟 慢八／候 核验",
+              "尾段：〔待复核〕"
+            ]
+          },
+          "text": "显示器不留存档。只剩这张纸。",
+          "clue": "intercept"
+        },
+        {
+          "speaker": "信使",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "我的寄存票，也要装进你们那只袋子？"
+        }
+      ],
+      "choices": [
+        {
+          "label": "压住纸带，核对北站的说法",
+          "to": "route"
+        },
+        {
+          "label": "亮出电文，问「钟慢八」",
+          "to": "pressure"
+        }
+      ]
+    },
+    {
+      "id": "pressure",
+      "clock": "22:15:00",
+      "title": "哪一座钟",
+      "stage": {
+        "weather": "clear",
+        "lamp": "amber"
+      },
+      "audio": {
+        "beds": [
+          "room_hum"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "审讯员",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "你见过北站那座钟吗？"
+        },
+        {
+          "speaker": "信使",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "见过。比我的表快八分钟。"
+        },
+        {
+          "speaker": "值机员",
+          "mood": null,
+          "sfx": "paper_flip",
+          "hud": null,
+          "artifact": null,
+          "text": "往回翻一页。铁路那边的原件在下面。"
+        }
+      ],
+      "choices": [
+        {
+          "label": "调出北站停运原件，交叉核验",
+          "to": "crosscheck",
+          "requiresClues": [
+            "route",
+            "intercept"
+          ]
+        },
+        {
+          "label": "假装相信，诱他报复核词",
+          "to": "bluff"
+        },
+        {
+          "label": "不够签字，办理移交",
+          "to": "transferred"
+        }
+      ]
+    },
+    {
+      "id": "crosscheck",
+      "clock": "22:17:00",
+      "title": "钉在背面的一页",
+      "stage": {
+        "weather": "clear",
+        "lamp": "amber"
+      },
+      "audio": {
+        "beds": [
+          "room_hum"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "值机员",
+          "mood": null,
+          "sfx": "paper_flip",
+          "hud": null,
+          "artifact": {
+            "title": "机密 · 铁路运行表",
+            "lines": [
+              "北站：十月起封闭。",
+              "旧站钟已移至东库。",
+              "电报号与寄存票尾码相同。"
+            ]
+          },
+          "text": "不是昨晚才坏的。北站停用了两个月。",
+          "clue": "corroborated"
+        },
+        {
+          "speaker": "审讯员",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "你说的钟，不是在一座车站。"
+        },
+        {
+          "speaker": "信使",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "你们找到了寄存票上的号。没看见那张票是谁放的。"
+        }
+      ],
+      "choices": [
+        {
+          "label": "请他指认票据，只问复核词",
+          "to": "offer"
+        }
+      ]
+    },
+    {
+      "id": "offer",
+      "clock": "22:20:00",
+      "title": "签不签",
+      "stage": {
+        "weather": "clear",
+        "lamp": "amber"
+      },
+      "audio": {
+        "beds": [
+          "room_hum"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "审讯员",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "我不问送票人的名字。纸上这行怎么复核？"
+        },
+        {
+          "speaker": "信使",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "把「北站」从口供上划掉。划一条线就好，不用涂黑。"
+        }
+      ],
+      "choices": [
+        {
+          "label": "保留原供，记下他说的下一句话",
+          "to": "code_obtained",
+          "requiresClues": [
+            "corroborated"
+          ]
+        },
+        {
+          "label": "不接受条件，移交审查",
+          "to": "transferred"
+        }
+      ]
+    },
+    {
+      "id": "bluff",
+      "clock": "22:20:00",
+      "title": "抢先作答",
+      "stage": {
+        "weather": "clear",
+        "lamp": "amber"
+      },
+      "audio": {
+        "beds": [
+          "room_hum"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "审讯员",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "我们知道复核词。只是请你亲口说一遍。"
+        },
+        {
+          "speaker": "信使",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "那太好了。你们先说，我来核对。"
+        },
+        {
+          "speaker": "值机员",
+          "mood": null,
+          "sfx": "teletype_click",
+          "hud": null,
+          "artifact": null,
+          "text": "线还开着。"
+        }
+      ],
+      "choices": [
+        {
+          "label": "继续诈问，照他给的词回报",
+          "to": "misdirected"
+        },
+        {
+          "label": "关内线，封起原件",
+          "to": "transferred"
+        }
+      ]
+    },
+    {
+      "id": "code_obtained",
+      "clock": "22:26:00",
+      "title": "突破防线",
+      "stage": {
+        "weather": "clear",
+        "lamp": "amber"
+      },
+      "audio": {
+        "beds": [
+          "room_hum"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "信使",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "把「钟」念成「潮」。复核词是「退潮八刻」。"
+        },
+        {
+          "speaker": "值机员",
+          "mood": null,
+          "sfx": "teletype_click",
+          "hud": null,
+          "artifact": {
+            "title": "机密 · 已复核",
+            "lines": [
+              "密语：退潮八刻",
+              "口供与原截收件分别留档"
+            ]
+          },
+          "text": "存档复验通过。原供不改，修正另附。"
+        }
+      ],
+      "choices": []
+    },
+    {
+      "id": "misdirected",
+      "clock": "22:26:00",
+      "title": "被反套话",
+      "stage": {
+        "weather": "clear",
+        "lamp": "off"
+      },
+      "audio": {
+        "beds": [
+          "room_hum"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "值机员",
+          "mood": null,
+          "sfx": "teletype_click",
+          "hud": null,
+          "artifact": null,
+          "text": "他给的是废词。我们倒把截收时间和盘托出了。"
+        },
+        {
+          "speaker": "信使",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "您放心。你们的答案，我已经记下来了。"
+        }
+      ],
+      "choices": []
+    },
+    {
+      "id": "transferred",
+      "clock": "22:26:00",
+      "title": "僵局移交",
+      "stage": {
+        "weather": "clear",
+        "lamp": "off"
+      },
+      "audio": {
+        "beds": [
+          "room_hum"
+        ]
+      },
+      "beats": [
+        {
+          "speaker": "值机员",
+          "mood": null,
+          "sfx": "paper_flip",
+          "hud": null,
+          "artifact": {
+            "title": "机密 · 交接单",
+            "lines": [
+              "电文未译。",
+              "口供未核。",
+              "附原始纸带。"
+            ]
+          },
+          "text": "接班的人到了。交接单签哪一栏？"
+        },
+        {
+          "speaker": "审讯员",
+          "mood": null,
+          "sfx": null,
+          "hud": null,
+          "artifact": null,
+          "text": "未核。不要写拒供。"
+        }
+      ],
+      "choices": []
+    }
+  ]
+}

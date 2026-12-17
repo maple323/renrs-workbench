@@ -1,4 +1,9 @@
-import { type Bed, type Sound, sounds, synthesize } from './synthesis';
+import { BEDS, type Bed, type Sound, sounds, synthesize } from './synthesis';
+import { HEARTBEATS, heartbeatStrength, isHeartbeat, type Heartbeat } from './themes';
+
+export { HEARTBEATS, isHeartbeat };
+export type { Heartbeat };
+export type HeartbeatFrame = Readonly<{ kind: Heartbeat; bpm: number; phase: number; strength: number }>;
 
 export type { Bed };
 export type Mix = 'stereo' | 'left' | 'right';
@@ -14,11 +19,11 @@ const limiter = Float32Array.from({ length: 4097 }, (_, i) => {
 });
 export type SceneAudio = {
   readonly beds: readonly Bed[];
-  readonly cue?: 'pot_thunder' | 'archive_mix' | undefined;
+  readonly cue?: PerformanceCue | undefined;
 };
 
 type Waveform = Float32Array<ArrayBuffer>;
-type Voice = { source: AudioBufferSourceNode; level: GainNode };
+type Voice = { source: AudioBufferSourceNode; level: GainNode; startedAt: number };
 const FFT_SIZE = 256;
 const ARCHIVE_SILENCE_SECONDS = 3;
 const MAX_RELEASE = 0.075;
@@ -65,6 +70,7 @@ export class FoleyGraph {
   private cue: Voice | null = null;
   private scene: SceneAudio | null = null;
   private closed = false;
+  private performanceHeld = false;
 
   constructor(private readonly context: BaseAudioContext) {
     const gain = () => context.createGain();
@@ -109,7 +115,7 @@ export class FoleyGraph {
     ramp(this.rightSolo.gain, mix === 'right' ? 1.32 : 0.8, now);
   }
 
-  setScene(scene: SceneAudio | null) {
+  setScene(scene: SceneAudio | null, fade = true) {
     if (this.closed || this.scene === scene) return;
     const now = this.context.currentTime;
     const leavingArchive = this.scene?.cue === 'archive_mix';
@@ -124,7 +130,7 @@ export class FoleyGraph {
       if (beds.has(kind)) continue;
       this.beds.delete(kind);
       // A previously gated loop must not leak as the next scene opens its fader.
-      if (leavingArchive) this.stop(voice, now);
+      if (leavingArchive || !fade) this.stop(voice, now);
       else this.release(voice, now);
     }
 
@@ -145,14 +151,17 @@ export class FoleyGraph {
         this.beds.set(kind, voice);
       }
     }
-    if (scene?.cue === 'pot_thunder') this.cue = this.makeVoice('pot_thunder', this.cueIn, false, now);
     if (archive) this.cue = this.makeVoice('archive_claps', this.cueIn, false, returnAt);
+    else if (scene?.cue && !this.beds.has(scene.cue as Bed)) {
+      this.cue = this.makeVoice(scene.cue, this.routeCue(scene.cue), false, now);
+    }
   }
 
 
   setPerformance(cue: PerformanceCue | null, gainDb: number, hold: boolean) {
     if (this.closed) return;
     const now = this.context.currentTime;
+    this.performanceHeld = hold;
     this.gainDb = Number.isFinite(gainDb) ? Math.max(0, Math.min(18, gainDb)) : 0;
     this.setMix(this.mix);
     // Muting occurs after saturation and before meters, with no decay into the hold.
@@ -168,9 +177,9 @@ export class FoleyGraph {
       ramp(this.rightBed.gain, cue === 'tape_pause' ? 0 : 1, now, .025);
     }
     if (!cue) return;
-    if ((cue === 'mung_rain' || cue === 'projector_r') && this.beds.has(cue)) return;
+    if ((BEDS as readonly string[]).includes(cue) && this.beds.has(cue as Bed)) return;
     const sound = cue === 'archive_mix' ? 'archive_claps' : cue;
-    this.performanceVoices.add(this.makeVoice(sound, cue === 'projector_r' ? this.inspection : cue === 'pot_grain_l' ? this.contactLeft : this.cueIn, false, now));
+    this.performanceVoices.add(this.makeVoice(sound, this.routeCue(sound), false, now));
     if (cue === 'archive_mix') {
       // Live microphones begin to open under the first applause.
       for (const gate of [this.loopGate, this.rightBed]) {
@@ -189,6 +198,20 @@ export class FoleyGraph {
     this.analyserR.getFloatTimeDomainData(right);
   }
 
+  readHeartbeat(): HeartbeatFrame | null {
+    if (this.closed || this.performanceHeld) return null;
+    for (const [kind, voice] of this.beds) {
+      if (!isHeartbeat(kind) || !voice.source.buffer) continue;
+      const elapsed = Math.max(0, this.context.currentTime - voice.startedAt);
+      // Take the true buffer duration, not the nominal BPM period rounded
+      // to a sample, so the picture cannot drift after long playback.
+      const period = voice.source.buffer.duration;
+      const seconds = elapsed % period;
+      return { kind, bpm: HEARTBEATS[kind].bpm, phase: seconds / period, strength: heartbeatStrength(kind, seconds) };
+    }
+    return null;
+  }
+
   dispose() {
     if (this.closed) return;
     this.closed = true;
@@ -201,6 +224,10 @@ export class FoleyGraph {
       this.analyserL, this.analyserR, this.merger]) node.disconnect();
   }
 
+  private routeCue(sound: Sound) {
+    return sound === 'projector_r' ? this.inspection : sound === 'pot_grain_l' ? this.contactLeft : this.cueIn;
+  }
+
   private makeVoice(kind: Sound, destination: AudioNode, loop: boolean, at: number) {
     let buffer = this.buffers.get(kind);
     if (!buffer) {
@@ -209,7 +236,7 @@ export class FoleyGraph {
     }
     const source = this.context.createBufferSource();
     const level = this.context.createGain();
-    const voice = { source, level };
+    const voice = { source, level, startedAt: at };
     source.buffer = buffer;
     source.loop = loop;
     level.gain.setValueAtTime(loop ? 0 : sounds[kind].level, at);
@@ -282,7 +309,7 @@ export class Foley {
 
   setScene(scene: SceneAudio | null) {
     this.scene = scene;
-    this.graph?.setScene(scene);
+    this.graph?.setScene(scene, this.context?.state === 'running');
   }
 
   setPerformance(cue: PerformanceCue | null, gainDb: number, hold: boolean) {
@@ -296,6 +323,10 @@ export class Foley {
       left.fill(0);
       right.fill(0);
     }
+  }
+
+  readHeartbeat(): HeartbeatFrame | null {
+    return this.audible && this.context?.state === 'running' ? this.graph?.readHeartbeat() ?? null : null;
   }
 
   async dispose(): Promise<void> {

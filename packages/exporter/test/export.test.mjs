@@ -43,3 +43,11 @@ test('refuses symlinked assets outside dist', { skip: process.platform === 'win3
   await symlink(target, join(root, 'assets/link.js'));
   await assert.rejects(exportHtml(root), /escapes build directory/);
 });
+
+test('embeds hostile-looking story text only as inert JSON and preserves a source license', async (t) => {
+  const story = { text: '</script><p>literal “text”</p>' };
+  const result = await exportHtml(await fixture(t), { story, license: 'MIT <inkle> & authors' });
+  const data = /<script type="application\/json" id="workbench-story">([^<]*)<\/script>/.exec(result);
+  assert.deepEqual(JSON.parse(data[1]), story);
+  assert.match(result, /<template id="story-license">MIT &lt;inkle&gt; &amp; authors<\/template>/);
+});
