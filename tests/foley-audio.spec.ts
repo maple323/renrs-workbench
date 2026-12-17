@@ -22,5 +22,5 @@ test('renders procedural sound, true channel isolation and a sample-accurate arc
   const results = await page.evaluate(() =>
     (globalThis as typeof globalThis & { RainFoleyVerification: { verifyFoley(): Promise<string[]> } })
       .RainFoleyVerification.verifyFoley());
-  expect(results).toHaveLength(6);
+  expect(results).toHaveLength(8);
 });

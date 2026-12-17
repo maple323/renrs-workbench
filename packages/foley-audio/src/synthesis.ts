@@ -1,6 +1,6 @@
 export const BEDS = ['tape_hiss', 'mung_rain', 'projector_r'] as const;
 export type Bed = (typeof BEDS)[number];
-export type Sound = Bed | 'pot_thunder' | 'archive_claps';
+export type Sound = Bed | 'pot_thunder' | 'archive_claps' | 'glass_impact' | 'tape_rewind' | 'tape_pause' | 'line_ring' | 'city_rain' | 'pot_grain_l';
 
 export const sounds: Record<Sound, { duration: number; level: number }> = {
   tape_hiss: { duration: 5.731, level: 0.105 },
@@ -8,6 +8,12 @@ export const sounds: Record<Sound, { duration: number; level: number }> = {
   projector_r: { duration: 3.875, level: 0.34 },
   pot_thunder: { duration: 2.75, level: 0.49 },
   archive_claps: { duration: 2.36, level: 0.37 },
+  glass_impact: { duration: 0.66, level: 0.46 },
+  tape_rewind: { duration: 0.82, level: 0.18 },
+  tape_pause: { duration: 0.23, level: 0.18 },
+  line_ring: { duration: 1.58, level: 0.16 },
+  city_rain: { duration: 7.32, level: 0.38 },
+  pot_grain_l: { duration: 1.15, level: 0.29 },
 };
 
 const tau = 2 * Math.PI;
@@ -37,6 +43,7 @@ export function synthesize(context: BaseAudioContext, kind: Sound): AudioBuffer 
   const out = buffer.getChannelData(0);
   const seeds: Record<Sound, number> = {
     tape_hiss: 1500, mung_rain: 42923, projector_r: 41059, pot_thunder: 8291, archive_claps: 9803,
+    glass_impact: 84323, tape_rewind: 5227, tape_pause: 679, line_ring: 731, city_rain: 4052, pot_grain_l: 1207,
   };
   const random = noise(seeds[kind]);
   let low = 0;
@@ -99,7 +106,7 @@ export function synthesize(context: BaseAudioContext, kind: Sound): AudioBuffer 
       out[i] = (head * (lowRing + rim + 0.26 * sample * Math.exp(-t * 40) + 0.48 * low * Math.exp(-t * 3.8)) + secondHit)
         * Math.min(1, (out.length - i - 1) / (rate * 0.026));
     }
-  } else {
+  } else if (kind === 'archive_claps') {
     // A few early hands, then a crowd. Small reflections widen the apparent room
     // without shipping a recording or an impulse-response asset.
     for (let k = 0; k < 51; k++) {
@@ -117,6 +124,57 @@ export function synthesize(context: BaseAudioContext, kind: Sound): AudioBuffer 
         out[start + i] = out[start + i]! + click;
         out[reflect + i] = out[reflect + i]! + click * 0.25;
       }
+    }
+  } else {
+    let slowGrain = 0;
+    let metal = 0, paper = 0;
+    const lowPass = 1 - Math.exp(-tau * 350 / rate);
+    for (let i = 0; i < out.length; i++) {
+      const t = i / rate;
+      const sample = random();
+      slowGrain += lowPass * (sample - slowGrain);
+      const finish = Math.min(1, (out.length - i - 1) / (rate * 0.045));
+      let value = 0;
+      switch (kind) {
+        case 'glass_impact':
+          value = Math.min(1, 1800 * t) * (
+            (slowGrain * 1.4 + sample * 0.55) * Math.exp(-80 * t)
+            + (0.52 * Math.sin(tau * 183 * t) + 0.21 * Math.sin(tau * 337 * t)) * Math.exp(-18 * t)
+            + (0.1 * Math.sin(tau * 903 * t) + 0.08 * Math.sin(tau * 1267 * t)) * Math.exp(-7 * t));
+          break;
+        case 'tape_rewind':
+          value = Math.min(1, t * 65) * Math.min(1, (0.82 - t) * 18) * (
+            .35 * Math.sin(tau * (180 * t + 400 * t * t - 230 * t * t * t))
+            + .12 * Math.sin(tau * (430 * t + 580 * t * t))
+            + (sample - slowGrain) * .29 * (.8 + .2 * Math.sin(tau * 24 * t)));
+          break;
+        case 'tape_pause':
+          value = Math.min(1, 2300 * t) * Math.exp(-95 * t) *
+            (sample * .57 + Math.sin(tau * 430 * t) * .63);
+          break;
+        case 'line_ring': {
+          const phase = t % 0.55;
+          const ring = Math.min(1, phase * 110) * Math.max(0, Math.min(1, (0.35 - phase) * 90));
+          value = ring * (.33 * Math.sin(tau * 440 * t) + .33 * Math.sin(tau * 480 * t));
+          break;
+        }
+        case 'pot_grain_l': {
+          const roll = 3.2 * t + 4.1 * t * t;
+          const pulse = Math.exp(-(roll - Math.floor(roll)) * 23);
+          const cling = .62 * Math.sin(tau * (655 * t + 142 * Math.sin(t * 1.2))) + .22 * sample;
+          value = Math.min(1, t * 1400) * Math.exp(-t * 2.1) * (.18 * (sample - slowGrain) + pulse * cling);
+          break;
+        }
+        case 'city_rain': {
+          const arrival = Math.min(1, t * .53);
+          metal = (metal + (sample < -.994 ? .3 : 0)) * Math.exp(-88 / rate);
+          paper = (paper + (sample > .996 ? .24 : 0)) * Math.exp(-37 / rate);
+          value = arrival * (metal * Math.sin(tau * 1241 * t) + .65 * paper * (sample - slowGrain)
+              + (.27 + .17 * Math.sin(tau * .53 * t) ** 4) * (sample - slowGrain) + slowGrain * .33);
+          break;
+        }
+      }
+      out[i] = value * finish;
     }
   }
   let peak = 1;

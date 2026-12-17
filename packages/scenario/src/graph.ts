@@ -3,12 +3,15 @@ import { StorySchema, type Story } from './schema.ts';
 const MAX_STATES = 25_000;
 const RAIN_ENDINGS = ['silence', 'thunder', 'city', 'archive'] as const;
 const RAIN_CLUES = ['right_channel', 'meal_ticket', 'umbrella_secret'] as const;
+const RAIN_ENTRY_CLUES = new Map<string, string>([
+  ['whisper', 'right_channel'], ['logbook', 'meal_ticket'], ['umbrella', 'umbrella_secret'],
+]);
 const RAIN_NODES = [
   'studio', 'tape', 'pan', 'whisper', 'logbook', 'crew', 'umbrella', 'credits',
   'rehearsal', 'early', 'switch', ...RAIN_ENDINGS,
 ] as const;
 
-export type EndingStep = { from: string; label: string; to: string; mix?: 'right'; clue?: string };
+export type EndingStep = { from: string; label: string; to: string; mix?: 'right'; clue?: string; entryClue?: string };
 export type StorySummary = {
   nodes: number;
   edges: number;
@@ -57,19 +60,35 @@ function rainContract(story: Story): string[] {
   checkExact('Rain Archive story nodes', story.nodes.map((node) => node.id), RAIN_NODES);
   checkExact('Rain Archive endings', story.endings, RAIN_ENDINGS);
   checkExact('Rain Archive clues', story.clues, RAIN_CLUES);
-  let archiveEntrances = 0;
+  let archiveEntrances = 0, switchEntrances = 0, whisperEntrances = 0;
   for (const node of story.nodes) {
+    const expected = RAIN_ENTRY_CLUES.get(node.id);
+    if (node.clue !== expected) issues.push(`${node.id} must grant ${expected ?? 'no clue'} on entry`);
+    if (node.id === 'whisper' && !node.beats.some((beat) => beat.hud?.mix === 'right' && beat.hud.gainDb === 18)) {
+      issues.push('whisper must show right-only monitoring at +18 dB');
+    }
     for (const choice of node.choices) {
+      if (choice.clue && RAIN_CLUES.some((clue) => clue === choice.clue)) {
+        issues.push(`${node.id}: ${choice.clue} must only be granted by entering its designated scene`);
+      }
+      if (choice.to === 'whisper') {
+        whisperEntrances++;
+        if (node.id !== 'tape' || choice.requiresMix) issues.push('whisper must open through the tape fader action');
+      }
+      if (choice.to === 'switch') {
+        switchEntrances++;
+        if (node.id !== 'credits') issues.push('switch must be entered from credits only');
+        checkExact('switch choice requiresClues', choice.requiresClues ?? [], RAIN_CLUES);
+      }
       if (choice.to === 'archive') {
         archiveEntrances++;
         if (node.id !== 'switch') issues.push('archive must be entered from switch only');
-        checkExact('archive choice requiresClues', choice.requiresClues ?? [], RAIN_CLUES);
-      }
-      if (choice.clue === 'right_channel' && choice.requiresMix !== 'right') {
-        issues.push(`${node.id}: right_channel clue requires isolating the right channel`);
+        if (choice.requiresClues) checkExact('archive choice requiresClues', choice.requiresClues, RAIN_CLUES);
       }
     }
   }
+  if (whisperEntrances !== 1) issues.push('Rain Archive must have exactly one choice leading to whisper');
+  if (switchEntrances !== 1) issues.push('Rain Archive must have exactly one choice leading to switch');
   if (archiveEntrances !== 1) issues.push('Rain Archive must have exactly one choice leading to archive');
   return issues;
 }
@@ -104,6 +123,7 @@ export function validateStory(raw: unknown, options: { rainArchiveV2?: boolean }
   const incoming = new Map(story.nodes.map((node) => [node.id, [] as string[]]));
   let edges = 0;
   for (const node of story.nodes) {
+    if (node.clue && !clueBits.has(node.clue)) issues.push(`${node.id}: unknown entry clue ${node.clue}`);
     if (endings.has(node.id) && node.choices.length > 0) issues.push(`Ending ${node.id} must be terminal`);
     if (!endings.has(node.id) && node.choices.length === 0) issues.push(`Non-ending ${node.id} has no exits`);
     for (const label of duplicates(node.choices.map((choice) => choice.label))) {
@@ -135,6 +155,7 @@ export function validateStory(raw: unknown, options: { rainArchiveV2?: boolean }
   }
   if (issues.length > 0) return { ok: false, issues };
 
+  const entryGrants = new Map(story.nodes.map(({ id, clue }) => [id, clue ? clueBits.get(clue)! : 0]));
   const details = new Map(story.nodes.map((node) => [
     node.id,
     node.choices.map((choice) => ({
@@ -144,8 +165,9 @@ export function validateStory(raw: unknown, options: { rainArchiveV2?: boolean }
     })),
   ] as const));
   type State = { node: string; mask: number; parents: number[]; first?: { parent: number; step: EndingStep } };
-  const states: State[] = [{ node: story.start, mask: 0, parents: [] }];
-  const indexByKey = new Map([[story.start + ':0', 0]]);
+  const startMask = entryGrants.get(story.start)!;
+  const states: State[] = [{ node: story.start, mask: startMask, parents: [] }];
+  const indexByKey = new Map([[`${story.start}:${startMask}`, 0]]);
   const terminalStates: number[] = [];
   const firstEnding = new Map<string, number>();
   const traversed = new Map(story.nodes.map(({ id }) => [id, new Set<number>()]));
@@ -164,7 +186,7 @@ export function validateStory(raw: unknown, options: { rainArchiveV2?: boolean }
     for (const [i, { choice, need, grant }] of details.get(node)!.entries()) {
       if ((mask & need) !== need) continue;
       traversed.get(node)!.add(i);
-      const nextMask = mask | grant;
+      const nextMask = mask | grant | entryGrants.get(choice.to)!;
       const key = `${choice.to}:${nextMask}`;
       const existing = indexByKey.get(key);
       if (existing !== undefined) {
@@ -177,7 +199,12 @@ export function validateStory(raw: unknown, options: { rainArchiveV2?: boolean }
       indexByKey.set(key, states.length);
       const step: EndingStep = { from: node, label: choice.label, to: choice.to };
       if (choice.requiresMix) step.mix = choice.requiresMix;
+      const entryClue = byId.get(choice.to)!.clue;
       if (choice.clue) step.clue = choice.clue;
+      if (entryClue && entryClue !== choice.clue) {
+        if (step.clue) step.entryClue = entryClue;
+        else step.clue = entryClue;
+      }
       states.push({ node: choice.to, mask: nextMask, parents: [head], first: { parent: head, step } });
     }
   }

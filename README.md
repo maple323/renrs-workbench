@@ -1,10 +1,10 @@
 # 雨声档案馆
 
-[打开在线试玩](https://maple323.github.io/renrs-workbench/) · [离线 HTML（GitHub Actions）](https://github.com/maple323/renrs-workbench/actions/workflows/verify.yml)
+[打开在线试玩（主分支）](https://maple323.github.io/renrs-workbench/) · [离线 HTML（GitHub Actions）](https://github.com/maple323/renrs-workbench/actions/workflows/verify.yml)
 
-**ARC-2017-0723-B · 19:50，距开播十分钟。** 气象站说，那天白杨里一滴雨都没下。玻璃门外，一个提着瘪边炒锅的女孩却说：「那场雨是我外婆炒的。」
+**ARC-2017-0723-B · 19:50，距开播十分钟。** 气象局说，那天白杨里一滴雨都没下。玻璃门外，一个女孩却大喊：「把！带！子！关！了！别播！那场雨是我外婆拿锅炒的！」
 
-网页免安装，无需账号。建议戴耳机；也可以静音游玩，静音不会锁住任何路线。当前官网随默认分支发布；未合并的改版请下载对应验证运行里的 `rain-archive-v2-offline`，解压，双击其中的 HTML。断网也能玩，不需启动服务器。
+网页免安装，无需账号。剧场版逐句推进；读到一幕的最后一句才出现选择。建议戴耳机；也可以静音游玩，静音不会锁住任何路线。当前官网随默认分支发布；未合并的改版请下载对应验证运行里的 `rain-archive-v2-offline`，解压，双击其中的 HTML。断网也能玩，不需启动服务器。
 
 ## 本地启动
 
@@ -31,10 +31,10 @@ Web 产物在 `dist/web/`；离线单文件在 `dist/offline/rain-archive-v2.htm
 | 位置 | 职责 |
 | --- | --- |
 | `packages/scenario` | Zod 声明式剧本、图和线索状态校验、CLI |
-| `packages/foley-audio` | 四种 WebAudio 合成声源、双声道电平及演出提示 |
+| `packages/foley-audio` | WebAudio 声床、定稿演出拟音及双声道监听 |
 | `packages/stage-ui` | React 舞台、Canvas 雨窗、调音台、纸面档案 |
 | `packages/exporter` | 从同一 Web 构建生成自包含 HTML |
-| `stories/rain-archive-v2/story.json` | 15 个剧情节点、4 个结局 |
+| `stories/rain-archive-v2/story.json` | 15 个剧情节点、60 条演出、4 个结局 |
 
 [设计规范与分层](./docs/DESIGN_SPEC.md) · [许可](./LICENSE)
 

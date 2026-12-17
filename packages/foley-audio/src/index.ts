@@ -2,6 +2,16 @@ import { type Bed, type Sound, sounds, synthesize } from './synthesis';
 
 export type { Bed };
 export type Mix = 'stereo' | 'left' | 'right';
+export type PerformanceCue = Exclude<Sound, 'tape_hiss' | 'archive_claps'> | 'archive_mix';
+type Performance = { cue: PerformanceCue | null; gainDb: number; hold: boolean };
+const idlePerformance: Performance = { cue: null, gainDb: 0, hold: false };
+
+// Gentle saturation above ordinary level, bounded even at the +18 dB input setting.
+const limiter = Float32Array.from({ length: 4097 }, (_, i) => {
+  const value = i / 2048 - 1;
+  const magnitude = Math.abs(value);
+  return magnitude < .55 ? value : Math.sign(value) * (.55 + .28 * Math.tanh((magnitude - .55) / .28));
+});
 export type SceneAudio = {
   readonly beds: readonly Bed[];
   readonly cue?: 'pot_thunder' | 'archive_mix' | undefined;
@@ -36,6 +46,12 @@ export class FoleyGraph {
   private readonly analyserL;
   private readonly analyserR;
   private readonly merger;
+  private readonly limiterL;
+  private readonly limiterR;
+  private readonly performanceGateL;
+  private readonly performanceGateR;
+  private readonly inspection;
+  private readonly contactLeft;
   private readonly loopGate;
   private readonly cueIn;
   private readonly rightBed;
@@ -43,6 +59,9 @@ export class FoleyGraph {
   private readonly buffers = new Map<Sound, AudioBuffer>();
   private readonly beds = new Map<Bed, Voice>();
   private readonly voices = new Set<Voice>();
+  private readonly performanceVoices = new Set<Voice>();
+  private mix: Mix = 'stereo';
+  private gainDb = 0;
   private cue: Voice | null = null;
   private scene: SceneAudio | null = null;
   private closed = false;
@@ -60,22 +79,33 @@ export class FoleyGraph {
     this.analyserR = context.createAnalyser();
     this.analyserL.fftSize = this.analyserR.fftSize = FFT_SIZE;
     this.rightSolo.gain.value = 0.8;
-    this.left.connect(this.analyserL).connect(this.merger, 0, 0);
-    this.right.connect(this.analyserR).connect(this.merger, 0, 1);
+    this.limiterL = context.createWaveShaper();
+    this.limiterR = context.createWaveShaper();
+    this.limiterL.curve = this.limiterR.curve = limiter;
+    this.performanceGateL = gain();
+    this.performanceGateR = gain();
+    this.inspection = gain();
+    this.contactLeft = gain();
+    this.left.connect(this.limiterL).connect(this.performanceGateL).connect(this.analyserL).connect(this.merger, 0, 0);
+    this.right.connect(this.limiterR).connect(this.performanceGateR).connect(this.analyserR).connect(this.merger, 0, 1);
     this.loopGate.connect(this.left);
     this.loopGate.connect(this.right);
     this.cueIn.connect(this.left);
     this.cueIn.connect(this.right);
     this.rightBed.connect(this.rightSolo).connect(this.right);
+    this.inspection.connect(this.right);
+    this.contactLeft.connect(this.left);
 
     this.merger.connect(context.destination);
   }
 
   setMix(mix: Mix) {
     if (this.closed) return;
+    this.mix = mix;
     const now = this.context.currentTime;
-    ramp(this.left.gain, mix === 'right' ? 0 : 1, now);
-    ramp(this.right.gain, mix === 'left' ? 0 : 1, now);
+    const monitor = 10 ** (this.gainDb / 20);
+    ramp(this.left.gain, mix === 'right' ? 0 : monitor, now);
+    ramp(this.right.gain, mix === 'left' ? 0 : monitor, now);
     ramp(this.rightSolo.gain, mix === 'right' ? 1.32 : 0.8, now);
   }
 
@@ -83,6 +113,7 @@ export class FoleyGraph {
     if (this.closed || this.scene === scene) return;
     const now = this.context.currentTime;
     const leavingArchive = this.scene?.cue === 'archive_mix';
+    for (const voice of this.performanceVoices) this.stop(voice, now);
     this.scene = scene;
     if (this.cue) {
       this.stop(this.cue, now);
@@ -118,6 +149,38 @@ export class FoleyGraph {
     if (archive) this.cue = this.makeVoice('archive_claps', this.cueIn, false, returnAt);
   }
 
+
+  setPerformance(cue: PerformanceCue | null, gainDb: number, hold: boolean) {
+    if (this.closed) return;
+    const now = this.context.currentTime;
+    this.gainDb = Number.isFinite(gainDb) ? Math.max(0, Math.min(18, gainDb)) : 0;
+    this.setMix(this.mix);
+    // Muting occurs after saturation and before meters, with no decay into the hold.
+    switchAt(this.performanceGateL.gain, hold ? 0 : 1, now);
+    switchAt(this.performanceGateR.gain, hold ? 0 : 1, now);
+    if (hold) {
+      for (const voice of this.performanceVoices) this.stop(voice, now);
+      return;
+    }
+    // The pause relay is heard even though the monitored tape bed is paused.
+    if (!this.scene?.cue) {
+      ramp(this.loopGate.gain, cue === 'tape_pause' ? 0 : 1, now, .025);
+      ramp(this.rightBed.gain, cue === 'tape_pause' ? 0 : 1, now, .025);
+    }
+    if (!cue) return;
+    if ((cue === 'mung_rain' || cue === 'projector_r') && this.beds.has(cue)) return;
+    const sound = cue === 'archive_mix' ? 'archive_claps' : cue;
+    this.performanceVoices.add(this.makeVoice(sound, cue === 'projector_r' ? this.inspection : cue === 'pot_grain_l' ? this.contactLeft : this.cueIn, false, now));
+    if (cue === 'archive_mix') {
+      // Live microphones begin to open under the first applause.
+      for (const gate of [this.loopGate, this.rightBed]) {
+        switchAt(gate.gain, 0, now);
+        gate.gain.setValueAtTime(0, now + .28);
+        gate.gain.linearRampToValueAtTime(1, now + .62);
+      }
+    }
+  }
+
   readWaveforms(left: Waveform, right: Waveform) {
     left.fill(0);
     right.fill(0);
@@ -134,7 +197,8 @@ export class FoleyGraph {
     this.buffers.clear();
     this.cue = null;
     for (const node of [this.left, this.right, this.rightBed, this.rightSolo, this.loopGate,
-      this.cueIn, this.analyserL, this.analyserR, this.merger]) node.disconnect();
+      this.cueIn, this.inspection, this.contactLeft, this.limiterL, this.limiterR, this.performanceGateL, this.performanceGateR,
+      this.analyserL, this.analyserR, this.merger]) node.disconnect();
   }
 
   private makeVoice(kind: Sound, destination: AudioNode, loop: boolean, at: number) {
@@ -162,6 +226,7 @@ export class FoleyGraph {
 
   private clearVoice(voice: Voice) {
     this.voices.delete(voice);
+    this.performanceVoices.delete(voice);
     voice.source.disconnect();
     voice.level.disconnect();
   }
@@ -187,6 +252,7 @@ export class Foley {
   private audible = false;
   private disposed = false;
   private wanted = false;
+  private performance = idlePerformance;
 
   async enable(): Promise<void> {
     if (this.disposed) throw new Error('Playback has already been disposed.');
@@ -198,6 +264,7 @@ export class Foley {
       this.graph = new FoleyGraph(context);
       this.graph.setMix(this.mix);
       this.graph.setScene(this.scene);
+      this.graph.setPerformance(this.performance.cue, this.performance.gainDb, this.performance.hold);
     }
     await this.context.resume();
     this.audible = this.wanted;
@@ -216,6 +283,11 @@ export class Foley {
   setScene(scene: SceneAudio | null) {
     this.scene = scene;
     this.graph?.setScene(scene);
+  }
+
+  setPerformance(cue: PerformanceCue | null, gainDb: number, hold: boolean) {
+    this.performance = { cue, gainDb, hold };
+    this.graph?.setPerformance(cue, gainDb, hold);
   }
 
   readWaveforms(left: Waveform, right: Waveform) {

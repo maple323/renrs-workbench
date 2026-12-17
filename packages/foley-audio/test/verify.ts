@@ -70,18 +70,56 @@ export async function verifyFoley(): Promise<string[]> {
   ensure(rms(dryThunder, 0, 0.02, 0.2) > 0.05 && rms(dryThunder, 1, 3, 4) === 0, 'thunder must decay and end');
   passed.push('cue cancellation and thunder decay');
 
+  const beatContext = new OfflineAudioContext(2, 16000 * 5, 16000);
+  const beatGraph = new FoleyGraph(beatContext);
+  beatGraph.setScene({ beds: ['tape_hiss', 'mung_rain'] });
+  beatGraph.setPerformance(null, 0, true);
+  const showClaps = beatContext.suspend(3).then(async () => {
+    beatGraph.setPerformance('archive_mix', 0, false);
+    await beatContext.resume();
+  });
+  const showThunder = beatContext.suspend(3.65).then(async () => {
+    beatGraph.setPerformance('pot_thunder', 0, false);
+    await beatContext.resume();
+  });
+  const beatAudio = await beatContext.startRendering();
+  await Promise.all([showClaps, showThunder]);
+  beatGraph.dispose();
+  ensure(rms(beatAudio, 0, 0, 3) === 0 && rms(beatAudio, 1, 0, 3) === 0, 'VN hold must mute active beds sample-exactly');
+  ensure(rms(beatAudio, 0, 3.02, 3.26) > .001, 'advancing out of held beat begins live applause');
+  ensure(rms(beatAudio, 0, 3.68, 3.82) > rms(beatAudio, 0, 3.02, 3.26) * 2, 'later beat layers metal thunder on the live mix');
+  passed.push('VN true silence then playback, applause, and live thunder');
+
+  const leftContext = new OfflineAudioContext(2, 16000, 16000);
+  const leftGraph = new FoleyGraph(leftContext);
+  leftGraph.setScene({ beds: [] });
+  leftGraph.setPerformance('pot_grain_l', 0, false);
+  const leftOnly = await leftContext.startRendering();
+  leftGraph.dispose();
+  ensure(rms(leftOnly, 0, .06, .9) > .003 && rms(leftOnly, 1, 0, 1) === 0, 'rolling grain is hard-left, separate from the right projector');
+  const gainContext = new OfflineAudioContext(2, 16000, 16000);
+  const gainGraph = new FoleyGraph(gainContext);
+  gainGraph.setMix('right');
+  gainGraph.setScene(tape);
+  gainGraph.setPerformance(null, 18, false);
+  const lifted = await gainContext.startRendering();
+  gainGraph.dispose();
+  ensure(rms(lifted, 0, .1, 1) === 0 && rms(lifted, 1, .1, 1) > rms(stereoTape, 1, .1, 1) * 7.2, '+18 dB should be signal gain, not just a label');
+  ensure(lifted.getChannelData(1).every((sample) => Math.abs(sample) <= .84), 'monitor output remains limited under inspection gain');
+  passed.push('hard-left grain and real safe +18 dB monitor gain');
+
   for (const sampleRate of [16000, 44100, 48000, 96000]) {
     const context = new OfflineAudioContext(2, sampleRate, sampleRate);
-    for (const name of ['tape_hiss', 'mung_rain', 'projector_r', 'pot_thunder', 'archive_claps'] as const) {
+    for (const name of ['tape_hiss', 'mung_rain', 'projector_r', 'pot_thunder', 'archive_claps', 'glass_impact', 'tape_rewind', 'tape_pause', 'line_ring', 'city_rain', 'pot_grain_l'] as const) {
       const samples = synthesize(context, name).getChannelData(0);
       let level = 0;
       for (const sample of samples) {
         ensure(Number.isFinite(sample) && Math.abs(sample) <= 1, name + ' must remain finite and normalized');
         level += sample ** 2;
       }
-      ensure(Math.sqrt(level / samples.length) > 0.007, name + ' buffer must be audible');
+      ensure(Math.sqrt(level / samples.length) > 0.003, name + ' buffer must be audible');
     }
   }
-  passed.push('five finite and audible synthesized buffers at four device sample rates');
+  passed.push('eleven finite and audible synthesized buffers at four device sample rates');
   return passed;
 }

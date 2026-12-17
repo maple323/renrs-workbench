@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 
 type Weather = 'clear' | 'drizzle' | 'storm'
-type Lamp = 'off' | 'amber' | 'rise'
+type Lamp = 'off' | 'amber' | 'rise' | 'galaxy'
 type Drop = { x: number; y: number; length: number; speed: number; alpha: number }
 
 export function WeatherWindow({ weather, lamp }: { weather: Weather; lamp: Lamp }) {
@@ -55,12 +55,24 @@ export function WeatherWindow({ weather, lamp }: { weather: Weather; lamp: Lamp 
       previous = time
       if (night) g.drawImage(night, 0, 0)
       if (lamp !== 'off') {
-        const levels = lamp === 'amber' ? 1 : motion.matches ? 7 : Math.min(7, 1 + Math.floor((time - start) / 330))
+        const elapsed = time - start
+        const levels = lamp === 'amber' ? 1 : motion.matches ? 6 : Math.min(6, 1 + Math.floor(elapsed / 300))
         for (let level = 0; level < levels; level++) {
-          const x = width * (.82 + (level % 2) * .022)
+          const x = width * .82
           const y = height * (.76 - level * .056)
           g.fillStyle = 'rgba(229,160,85,.13)'; g.fillRect(x - 7, y - 6, 32, 17)
           g.fillStyle = '#B78048'; g.fillRect(x, y, 17, 5)
+        }
+        if (lamp === 'galaxy') {
+          // Lamp clusters spread past the first six floors with the live broadcast.
+          const stars = motion.matches ? 24 : Math.min(24, Math.max(0, Math.floor((elapsed - 850) / 53)))
+          for (let i = 0; i < stars; i++) {
+            const x = width * (.48 + ((i * 29) % 50) / 105)
+            const y = height * (.49 + ((i * 43) % 30) / 96)
+            g.fillStyle = 'rgba(229,160,85,.09)'; g.fillRect(x - 4, y - 4, 16, 11)
+            g.fillStyle = i % 4 === 0 ? '#E5A055' : '#876B50'
+            g.fillRect(x, y, 4 + (i % 3), 2 + (i % 2))
+          }
         }
       }
       for (const drop of drops) {
@@ -71,7 +83,7 @@ export function WeatherWindow({ weather, lamp }: { weather: Weather; lamp: Lamp 
         g.lineWidth = 1
         g.beginPath(); g.moveTo(x, drop.y); g.lineTo(x - drop.length * .032, drop.y - drop.length); g.stroke()
       }
-      if (!motion.matches && !document.hidden && (intensity > 0 || (lamp === 'rise' && time - start < 2000))) frame = requestAnimationFrame(draw)
+      if (!motion.matches && !document.hidden && (intensity > 0 || ((lamp === 'rise' || lamp === 'galaxy') && time - start < 2300))) frame = requestAnimationFrame(draw)
     }
     function redraw() {
       if (!surface || !g) return
