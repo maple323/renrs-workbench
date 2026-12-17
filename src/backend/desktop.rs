@@ -29,15 +29,25 @@ pub fn run() {
         *control_flow = ControlFlow::Wait;
         match event {
             Event::NewEvents(StartCause::Init) => {
-                let win = build_window(event_loop).unwrap();
-                webview.replace(build_webview(&win, event_proxy.clone()).unwrap());
-                window.replace(win);
-                webview
-                    .as_ref()
-                    .unwrap()
-                    .evaluate_script(r#"window.__REN_RS_BACKEND__ = true"#)
-                    .unwrap();
-                crate::steamworks::steamworks::init().expect("Cannot initialized Steamworks!");
+                let startup = build_window(event_loop).and_then(|win| {
+                    let view = build_webview(&win, event_proxy.clone())?;
+                    Ok((win, view))
+                });
+                match startup {
+                    Ok((win, view)) => {
+                        window.replace(win);
+                        webview.replace(view);
+                        if let Err(err) = crate::steamworks::steamworks::init() {
+                            log::warn!(
+                                "Steamworks unavailable; running without achievements: {err:?}"
+                            );
+                        }
+                    }
+                    Err(err) => {
+                        log::error!("Cannot open Ren’Rs WebView: {err}");
+                        *control_flow = ControlFlow::Exit;
+                    }
+                }
             }
             Event::WindowEvent {
                 event: WindowEvent::CloseRequested { .. },
@@ -311,7 +321,12 @@ fn build_webview(
     let builder = WebViewBuilder::new()
         .with_background_color((0, 0, 0, 255))
         .with_url("renrs://localhost/")
-        .with_initialization_script(include_str!("../utils/ipc.js"))
+        // Set the marker in each document, not in a transient about:blank
+        // context while the first navigation is still in progress.
+        .with_initialization_script(concat!(
+            "window.__REN_RS_BACKEND__ = true;\n",
+            include_str!("../utils/ipc.js")
+        ))
         .with_ipc_handler(move |request| {
             handle_ipc(event_proxy.clone(), tasks.clone(), request.body());
         })
@@ -386,7 +401,9 @@ fn build_webview(
     let webview = {
         use tao::platform::unix::WindowExtUnix;
         use wry::WebViewBuilderExtUnix;
-        let vbox = window.default_vbox().unwrap();
+        let vbox = window
+            .default_vbox()
+            .ok_or("Missing GTK window container")?;
         builder.build_gtk(vbox)?
     };
     Ok(webview)
